@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04070a">
+<title>蛍 — hotaru</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2306090c'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23d8e88a' opacity='.35'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23f3ffc9'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink: #ece7d9;
+    --muted: rgba(200, 212, 192, .55);
+    --faint: rgba(200, 212, 192, .34);
+    --line: rgba(200, 212, 192, .18);
+  }
+  *{ box-sizing: border-box; }
+  html, body{ height: 100%; margin: 0; background: #04070a; }
+  body{
+    overflow: hidden;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  canvas{
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #intro{
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 52%, rgba(2,6,8,.10) 0%, rgba(2,5,8,.52) 62%, rgba(2,4,7,.72) 100%);
+    cursor: pointer;
+    transition: opacity 1.6s cubic-bezier(.4,0,.2,1);
+    z-index: 10;
+  }
+  #intro.gone{ opacity: 0; pointer-events: none; }
+  #intro .rule{
+    width: 1px; height: 64px;
+    background: linear-gradient(to bottom, transparent, rgba(220,226,200,.35));
+    margin-bottom: 34px;
+  }
+  #intro h1{
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Songti SC", serif;
+    font-weight: 200;
+    font-size: clamp(76px, 13vw, 172px);
+    line-height: 1;
+    margin: 0;
+    letter-spacing: .10em;
+    text-indent: .10em;
+    color: #eee9da;
+    text-shadow: 0 0 70px rgba(170, 200, 110, .12);
+  }
+  #intro .romaji{
+    margin-top: 30px;
+    font-size: 10px;
+    letter-spacing: .72em;
+    text-indent: .72em;
+    color: var(--faint);
+  }
+  #intro .tag{
+    margin: 46px 0 0;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-style: italic;
+    font-size: 12px;
+    letter-spacing: .22em;
+    color: rgba(198, 210, 190, .42);
+  }
+  #intro .begin{
+    position: absolute;
+    bottom: 12vh;
+    font-size: 10px;
+    letter-spacing: .44em;
+    text-indent: .44em;
+    color: rgba(220, 226, 200, .46);
+    animation: breathe 3.6s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%, 100%{ opacity: .22; }
+    50%{ opacity: .62; }
+  }
+  #hint{
+    position: fixed;
+    left: 50%;
+    bottom: max(26px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: .34em;
+    text-indent: .34em;
+    color: var(--faint);
+    opacity: 0;
+    transition: opacity 2.4s ease;
+    pointer-events: none;
+    z-index: 5;
+    white-space: nowrap;
+  }
+  #hint.show{ opacity: 1; }
+  #hint.fade{ opacity: 0; }
+  #sound{
+    position: fixed;
+    top: max(20px, env(safe-area-inset-top));
+    right: 22px;
+    z-index: 20;
+    appearance: none;
+    background: rgba(8, 14, 14, .22);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: rgba(210, 222, 200, .62);
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 12px;
+    letter-spacing: .16em;
+    padding: 8px 15px 9px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: opacity .5s ease, color .5s ease, border-color .5s ease;
+  }
+  #sound:hover{ color: rgba(230, 238, 210, .9); border-color: rgba(200, 212, 192, .38); }
+  #sound.muted{ opacity: .34; }
+  #sound.muted::after{
+    content: "";
+    position: absolute;
+    left: 12px; right: 12px; top: 50%;
+    height: 1px;
+    background: currentColor;
+    transform: rotate(-18deg);
+  }
+  #fail{
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: .08em;
+    color: rgba(210, 220, 200, .7);
+    padding: 40px;
+    line-height: 1.9;
+    z-index: 30;
+    background: #04070a;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="蛍 — a field of fireflies at night"></canvas>
+
+<div id="intro" role="button" tabindex="0" aria-label="begin">
+  <div class="rule"></div>
+  <h1>蛍</h1>
+  <div class="romaji">HOTARU</div>
+  <p class="tag">a summer field, finding one rhythm</p>
+  <div class="begin">click to begin</div>
+</div>
+
+<div id="hint">click to send a ripple through the field</div>
+<button id="sound" type="button" aria-label="toggle sound" aria-pressed="true">音</button>
+<div id="fail">この作品は WebGL 2 が必要です。<br>Chrome などの対応ブラウザでご覧ください。</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    depth: true,
+    powerPreference: 'high-performance'
+  });
+
+  if (!gl) {
+    document.getElementById('fail').style.display = 'flex';
+    document.getElementById('intro').style.display = 'none';
+    return;
+  }
+
+  // ---------------------------------------------------------------- shaders
+
+  const BG_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main(){
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  const BG_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform float uParX;
+uniform float uParY;
+uniform float uGlow;
+
+float h21(vec2 p){
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p){
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = h21(i);
+  float b = h21(i + vec2(1.0, 0.0));
+  float c = h21(i + vec2(0.0, 1.0));
+  float d = h21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++){
+    v += a * vnoise(p);
+    p = p * 2.07 + vec2(13.7, 7.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float starField(vec2 p, float scale, float density, float seed){
+  vec2 g = p * scale;
+  vec2 id = floor(g);
+  vec2 f = fract(g) - 0.5;
+  float r = h21(id + seed);
+  vec2 o = vec2(h21(id + seed + 7.3), h21(id + seed + 13.7)) - 0.5;
+  float d = length(f - o * 0.55);
+  float tw = 0.55 + 0.45 * sin(uTime * (0.6 + r * 2.2) + r * 83.0);
+  return smoothstep(0.055, 0.0, d) * step(1.0 - density, r) * tw;
+}
+float segDist(vec2 p, vec2 a, vec2 b){
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+float meteor(vec2 p){
+  float period = 17.0;
+  float slot = floor(uTime / period);
+  float t = fract(uTime / period);
+  float chance = h21(vec2(slot, 17.3));
+  if (chance < 0.42) return 0.0;
+  float start = 0.10 + h21(vec2(slot, 5.1)) * 0.18;
+  float life = 0.9 / period;
+  float tt = (t - start) / life;
+  if (tt < 0.0 || tt > 1.0) return 0.0;
+  vec2 a = vec2(-0.62 + h21(vec2(slot, 9.2)) * 0.65, 0.46 - h21(vec2(slot, 2.7)) * 0.20);
+  vec2 dir = normalize(vec2(0.9, -0.42));
+  vec2 head = a + dir * 0.42 * tt;
+  float d = segDist(p, head - dir * 0.13, head);
+  float glow = exp(-d * d * 9000.0) * 1.2 + exp(-d * d * 1400.0) * 0.25;
+  return glow * sin(tt * 3.14159) * step(0.02, tt);
+}
+
+void main(){
+  vec2 uv = vUv;
+  vec2 p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+  p += vec2(uParX * 0.035, uParY * 0.02);
+
+  const float HZ = -0.12;
+
+  float h = clamp((p.y - HZ) / 0.85, 0.0, 1.0);
+  vec3 top = vec3(0.016, 0.030, 0.076);
+  vec3 mid = vec3(0.048, 0.090, 0.135);
+  vec3 low = vec3(0.105, 0.170, 0.155);
+  vec3 sky = mix(low, mid, smoothstep(0.0, 0.40, h));
+  sky = mix(sky, top, smoothstep(0.35, 1.0, h));
+
+  sky += vec3(0.055, 0.090, 0.065) * exp(-abs(p.y - HZ) * 14.0);
+
+  vec2 mwp = p - vec2(0.10, 0.30);
+  mwp = mat2(0.88, -0.47, 0.47, 0.88) * mwp;
+  float band = exp(-mwp.y * mwp.y * 14.0);
+  float mw = fbm(mwp * 3.6 + vec2(4.0, 9.0));
+  sky += vec3(0.115, 0.135, 0.180) * band * mw * smoothstep(HZ, HZ + 0.45, p.y);
+
+  float st = starField(p, 74.0, 0.075, 1.0) * 1.00;
+  st += starField(p + 5.3, 46.0, 0.060, 3.0) * 0.60;
+  st += starField(p + 12.7, 28.0, 0.110, 7.0) * 0.35;
+  sky += vec3(0.85, 0.90, 1.00) * st * smoothstep(HZ + 0.02, HZ + 0.30, p.y);
+
+  sky += vec3(0.82, 0.90, 1.00) * meteor(p) * smoothstep(HZ + 0.06, HZ + 0.20, p.y);
+
+  float r1 = HZ + 0.055 + (fbm(vec2((p.x + uParX * 0.06) * 1.8 + 3.0, 5.0)) - 0.5) * 0.16;
+  float r2 = HZ + 0.020 + (fbm(vec2((p.x + uParX * 0.10) * 3.2 + 8.0, 9.0)) - 0.5) * 0.15;
+  float r3 = HZ - 0.015 + (fbm(vec2((p.x + uParX * 0.16) * 5.6 + 1.0, 2.0)) - 0.5) * 0.11;
+
+  float aa = 0.0025;
+  sky = mix(sky, vec3(0.042, 0.068, 0.092), smoothstep(r1 + aa, r1 - aa, p.y));
+  sky = mix(sky, vec3(0.026, 0.045, 0.063), smoothstep(r2 + aa, r2 - aa, p.y));
+  sky = mix(sky, vec3(0.014, 0.025, 0.035), smoothstep(r3 + aa, r3 - aa, p.y));
+
+  float hedge = HZ + 0.004 + (fbm(vec2(p.x * 26.0 + uParX * 0.5, 3.0)) - 0.42) * 0.05;
+  sky = mix(sky, vec3(0.007, 0.014, 0.014), smoothstep(hedge + aa * 1.5, hedge - aa * 1.5, p.y));
+
+  vec3 ground = vec3(0.016, 0.024, 0.021);
+  float gn = fbm(vec2(p.x * 26.0, p.y * 52.0));
+  ground *= 0.75 + 0.35 * gn;
+  sky = mix(sky, ground, smoothstep(HZ + 0.004, HZ - 0.004, p.y));
+
+  float wash = exp(-abs(p.y - HZ) * 5.0) * smoothstep(HZ - 0.02, HZ + 0.10, p.y);
+  sky += vec3(0.070, 0.100, 0.030) * uGlow * (0.55 + 0.45 * wash);
+
+  sky += vec3(0.100, 0.130, 0.120) * exp(-abs(p.y - HZ) * 26.0) * 0.55;
+
+  sky += (h21(gl_FragCoord.xy + uTime) - 0.5) * 0.0015;
+
+  outColor = vec4(max(sky, 0.0), 1.0);
+}`;
+
+  const FF_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec3 aPos;
+layout(location = 2) in float aSize;
+layout(location = 3) in float aBright;
+layout(location = 4) in vec3 aTint;
+layout(location = 5) in float aSoft;
+
+uniform mat4  uVP;
+uniform vec2  uRes;
+uniform float uTanHalf;
+
+out vec2  vC;
+out vec3  vTint;
+out float vBright;
+out float vSoft;
+
+void main(){
+  vec4 clip = uVP * vec4(aPos, 1.0);
+  float px = aSize * uRes.y / (2.0 * uTanHalf * max(clip.w, 0.1));
+  clip.xy += (aCorner * px * 2.0 / uRes) * clip.w;
+  gl_Position = clip;
+  vC = aCorner * 2.0;
+  vTint = aTint;
+  vBright = aBright;
+  vSoft = aSoft;
+}`;
+
+  const FF_FS = `#version 300 es
+precision highp float;
+in vec2 vC;
+in vec3 vTint;
+in float vBright;
+in float vSoft;
+out vec4 outColor;
+
+void main(){
+  float r2 = dot(vC, vC);
+  if (r2 > 1.0) discard;
+  float r = sqrt(r2);
+  float sharp = exp(-r2 * 6.0) * 0.72 + exp(-r2 * 1.9) * 0.28;
+  float soft = exp(-r2 * 2.1) * 0.80 + (1.0 - r2) * 0.12;
+  float glow = mix(sharp, soft, vSoft);
+  float fall = 1.0 - smoothstep(0.72, 1.0, r);
+  float ring = smoothstep(0.58, 0.90, r) * (1.0 - smoothstep(0.90, 1.0, r)) * 0.12 * (1.0 - vSoft);
+  vec3 col = vTint * vBright * (glow * fall + ring);
+  outColor = vec4(col, 1.0);
+}`;
+
+  const GR_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec2 aBase;
+layout(location = 2) in vec4 aParams;
+
+uniform mat4  uVP;
+uniform float uTime;
+
+out vec2 vUV;
+
+void main(){
+  float u = aCorner.x;
+  float v = aCorner.y;
+  float h = aParams.x;
+  float w = aParams.y;
+  float ph = aParams.z;
+  float lean = aParams.w;
+
+  float sway = sin(uTime * 0.9 + ph) * 0.10 + sin(uTime * 2.1 + ph * 2.7) * 0.035;
+  float bend = (sway + lean) * v * v;
+
+  vec3 world;
+  world.x = aBase.x + bend + (u - 0.5) * w * (1.0 - v * 0.85);
+  world.y = v * h * (1.0 - 0.18 * abs(lean) * v);
+  world.z = aBase.y + bend * 0.30;
+
+  gl_Position = uVP * vec4(world, 1.0);
+  vUV = vec2(u, v);
+}`;
+
+  const GR_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 outColor;
+uniform float uGlow;
+
+void main(){
+  float x = abs(vUV.x - 0.5) * 2.0;
+  float taper = pow(max(1.0 - vUV.y, 0.0), 0.70);
+  if (x > taper) discard;
+  float edge = smoothstep(taper, max(taper - 0.35, 0.0), x);
+  vec3 col = mix(vec3(0.0012, 0.0024, 0.0024), vec3(0.0045, 0.0095, 0.0080), vUV.y);
+  col += vec3(0.050, 0.075, 0.022) * uGlow * vUV.y * 0.9;
+  col *= 0.6 + 0.4 * edge;
+  outColor = vec4(col, 1.0);
+}`;
+
+  const POST_VS = BG_VS;
+
+  const POST_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+
+uniform sampler2D uScene;
+uniform vec2  uRes;
+uniform float uTime;
+uniform float uFade;
+
+vec3 aces(vec3 x){
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main(){
+  vec3 c = texture(uScene, vUv).rgb;
+  c *= 1.22;
+  c = aces(c);
+  c += vec3(0.0015, 0.0050, 0.0050);
+
+  vec2 q = vUv - 0.5;
+  float vig = smoothstep(1.05, 0.30, length(q * vec2(1.15, 1.0)));
+  c *= mix(0.45, 1.0, vig);
+
+  float g = fract(sin(dot(vUv * uRes + uTime * 57.0, vec2(12.9898, 78.233))) * 43758.5453);
+  c += (g - 0.5) * 0.022;
+
+  outColor = vec4(c * uFade, 1.0);
+}`;
+
+  // ------------------------------------------------------------- gl helpers
+
+  function compile(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh);
+      console.error(log + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+      throw new Error('shader compile failed');
+    }
+    return sh;
+  }
+
+  function makeProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error('program link failed: ' + gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  function uniforms(p, names) {
+    const o = {};
+    for (const n of names) o[n] = gl.getUniformLocation(p, n);
+    return o;
+  }
+
+  const bgProg = makeProgram(BG_VS, BG_FS);
+  const bgU = uniforms(bgProg, ['uRes', 'uTime', 'uParX', 'uParY', 'uGlow']);
+
+  const ffProg = makeProgram(FF_VS, FF_FS);
+  const ffU = uniforms(ffProg, ['uVP', 'uRes', 'uTanHalf']);
+
+  const grProg = makeProgram(GR_VS, GR_FS);
+  const grU = uniforms(grProg, ['uVP', 'uTime', 'uGlow']);
+
+  const postProg = makeProgram(POST_VS, POST_FS);
+  const postU = uniforms(postProg, ['uScene', 'uRes', 'uTime', 'uFade']);
+
+  const bgVao = gl.createVertexArray();
+  gl.bindVertexArray(bgVao);
+
+  // ---------------------------------------------------------- scene target
+
+  const floatExt = gl.getExtension('EXT_color_buffer_float');
+  const sceneTexFormat = floatExt ? gl.RGBA16F : gl.RGBA8;
+  const sceneTexType = floatExt ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+
+  let sceneTex = null;
+  let sceneDepth = null;
+  let sceneFbo = null;
+  let fbW = 0, fbH = 0;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if (w === canvas.width && h === canvas.height && sceneFbo) return;
+    canvas.width = w;
+    canvas.height = h;
+    buildTarget(w, h);
+  }
+
+  function buildTarget(w, h) {
+    if (sceneFbo) {
+      gl.deleteFramebuffer(sceneFbo);
+      gl.deleteTexture(sceneTex);
+      gl.deleteRenderbuffer(sceneDepth);
+    }
+    sceneTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, sceneTexFormat, w, h, 0, gl.RGBA, sceneTexType, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    sceneDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, sceneDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+
+    sceneFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, sceneDepth);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    fbW = w;
+    fbH = h;
+  }
+
+  // --------------------------------------------------------------- geometry
+
+  const CORNERS = new Float32Array([
+    -0.5, -0.5,  0.5, -0.5, -0.5,  0.5,
+     0.5, -0.5,  0.5,  0.5, -0.5,  0.5
+  ]);
+
+  const cornerBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, CORNERS, gl.STATIC_DRAW);
+
+  // fireflies ------------------------------------------------------------
+
+  const N = 1900;
+  const TAU = Math.PI * 2;
+
+  const baseX = new Float32Array(N);
+  const baseY = new Float32Array(N);
+  const baseZ = new Float32Array(N);
+  const theta = new Float32Array(N);
+  const omega = new Float32Array(N);
+  const weave = new Float32Array(N * 4); // sa, sb, sc, phase
+  const part = new Float32Array(N);     // coupling participation
+  const gain = new Float32Array(N);
+  const dofGain = new Float32Array(N);
+
+  const posArr = new Float32Array(N * 3);
+  const sizeArr = new Float32Array(N);
+  const brightArr = new Float32Array(N);
+  const tintArr = new Float32Array(N * 3);
+  const softArr = new Float32Array(N);
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  for (let i = 0; i < N; i++) {
+    let z, x, y, size;
+    const tier = Math.random();
+    if (tier < 0.03) {
+      // near, out of focus — bokeh
+      z = rand(-2.8, -6.5);
+      x = rand(-1, 1) * (2.4 + (-z) * 0.55);
+      y = rand(0.30, 1.60);
+      size = rand(0.09, 0.15);
+    } else if (tier < 0.30) {
+      // close field, in front of the viewer
+      z = rand(-2.2, -9.0);
+      x = rand(-1, 1) * (2.2 + (-z) * 0.55);
+      y = rand(0.12, 1.45);
+      size = rand(0.032, 0.072);
+    } else if (tier < 0.74) {
+      z = rand(-8.0, -28.0);
+      x = rand(-1, 1) * (3.5 + (-z) * 0.50);
+      y = rand(0.20, 2.60);
+      size = rand(0.070, 0.130);
+    } else {
+      z = rand(-28.0, -60.0);
+      x = rand(-1, 1) * (3.5 + (-z) * 0.50);
+      y = rand(0.20, 3.40);
+      size = rand(0.060, 0.120);
+    }
+    baseX[i] = x;
+    baseY[i] = y;
+    baseZ[i] = z;
+
+    theta[i] = Math.random() * TAU;
+    omega[i] = TAU / rand(2.8, 3.7);
+
+    weave[i * 4 + 0] = rand(0.10, 0.55);
+    weave[i * 4 + 1] = rand(0.08, 0.40);
+    weave[i * 4 + 2] = rand(0.10, 0.45);
+    weave[i * 4 + 3] = Math.random() * TAU;
+
+    const rogue = Math.random() < 0.22;
+    part[i] = rogue ? rand(0.12, 0.35) : rand(0.65, 1.0);
+    gain[i] = rogue ? rand(0.45, 0.8) : rand(0.7, 1.45);
+
+    const d = -z;
+    const blur = Math.min(1, Math.abs(d - 15) / 15);
+    sizeArr[i] = size * (1 + blur * 1.5);
+    dofGain[i] = 1 / (1 + blur * 1.35);
+    softArr[i] = Math.min(1, blur * 1.25);
+
+    const warm = Math.random();
+    tintArr[i * 3 + 0] = 0.72 + 0.28 * warm;
+    tintArr[i * 3 + 1] = 0.92 + 0.08 * Math.random();
+    tintArr[i * 3 + 2] = 0.26 + 0.22 * Math.random();
+  }
+
+  const ffPosBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffPosBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, posArr, gl.DYNAMIC_DRAW);
+
+  const ffSizeBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffSizeBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, sizeArr, gl.STATIC_DRAW);
+
+  const ffBrightBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffBrightBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, brightArr, gl.DYNAMIC_DRAW);
+
+  const ffTintBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffTintBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, tintArr, gl.STATIC_DRAW);
+
+  const ffSoftBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffSoftBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, softArr, gl.STATIC_DRAW);
+
+  const ffVao = gl.createVertexArray();
+  gl.bindVertexArray(ffVao);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffPosBuf);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(1, 1);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffSizeBuf);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(2, 1);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffBrightBuf);
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(3, 1);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffTintBuf);
+  gl.enableVertexAttribArray(4);
+  gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(4, 1);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, ffSoftBuf);
+  gl.enableVertexAttribArray(5);
+  gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(5, 1);
+
+  // grass ----------------------------------------------------------------
+
+  const NG = 2400;
+  const gBase = new Float32Array(NG * 2);
+  const gParams = new Float32Array(NG * 4);
+
+  let gi = 0;
+  while (gi < NG) {
+    const tz = rand(-1.2, -11.0);
+    const spread = 2.4 + (-tz) * 1.55;
+    const tx = rand(-1, 1) * spread;
+    const n = Math.min(NG - gi, 4 + Math.floor(Math.random() * 8));
+    for (let k = 0; k < n; k++, gi++) {
+      const z = tz + rand(-0.55, 0.55);
+      gBase[gi * 2 + 0] = tx + rand(-0.45, 0.45);
+      gBase[gi * 2 + 1] = z;
+      gParams[gi * 4 + 0] = rand(0.34, 1.25) * (0.68 + (-z) * 0.040);
+      gParams[gi * 4 + 1] = rand(0.008, 0.022);
+      gParams[gi * 4 + 2] = Math.random() * TAU;
+      gParams[gi * 4 + 3] = rand(-0.40, 0.40);
+    }
+  }
+
+  const gBaseBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, gBaseBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, gBase, gl.STATIC_DRAW);
+
+  const gParamBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, gParamBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, gParams, gl.STATIC_DRAW);
+
+  const grVao = gl.createVertexArray();
+  gl.bindVertexArray(grVao);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gBaseBuf);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(1, 1);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gParamBuf);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(2, 1);
+
+  // ---------------------------------------------------------------- matrices
+
+  function perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function lookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let l = Math.hypot(zx, zy, zz) || 1;
+    zx /= l; zy /= l; zz /= l;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    l = Math.hypot(xx, xy, xz) || 1;
+    xx /= l; xy /= l; xz /= l;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function multiply(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        o[c * 4 + r] =
+          a[r] * b[c * 4 + 0] +
+          a[4 + r] * b[c * 4 + 1] +
+          a[8 + r] * b[c * 4 + 2] +
+          a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return o;
+  }
+
+  const FOV = 55 * Math.PI / 180;
+  const TAN_HALF = Math.tan(FOV / 2);
+
+  // --------------------------------------------------------------- particles
+
+  const ripples = [];
+  let glow = 0;
+  let time = 0;
+  let fade = 0;
+  let last = performance.now();
+  let started = false;
+  let startedAt = 0;
+
+  const mouse = { tx: 0, ty: 0 };
+  let camX = 0;
+  let camY = 1.55;
+
+  function update(dt) {
+    // camera
+    const tx = mouse.tx + Math.sin(time * 0.071) * 0.55;
+    const ty = 1.55 + mouse.ty * 0.32 + Math.sin(time * 0.043 + 1.3) * 0.05;
+    camX += (tx - camX) * Math.min(1, dt * 2.2);
+    camY += (ty - camY) * Math.min(1, dt * 2.2);
+
+    // positions
+    for (let i = 0; i < N; i++) {
+      const w = i * 4;
+      const ph = weave[w + 3];
+      const x = baseX[i] + Math.sin(time * weave[w + 0] + ph) * 0.85;
+      const y = baseY[i] + Math.sin(time * weave[w + 1] + ph * 1.7) * 0.55;
+      const z = baseZ[i] + Math.sin(time * weave[w + 2] + ph * 2.3) * 0.85;
+      posArr[i * 3 + 0] = x;
+      posArr[i * 3 + 1] = y;
+      posArr[i * 3 + 2] = z;
+    }
+
+    const sigma = 0.50;
+    const elapsed = started ? Math.max(0, time - startedAt) : 0;
+    const ramp = Math.min(1, elapsed / 24);
+    const S = ramp * ramp * (3 - 2 * ramp);
+    const WFREQ = TAU / 3.2;
+    const pull = 3.6 * S;
+    let avg = 0;
+
+    for (let i = 0; i < N; i++) {
+      const x = posArr[i * 3];
+      const z = posArr[i * 3 + 2];
+
+      let rip = 0;
+      for (let r = 0; r < ripples.length; r++) {
+        const rp = ripples[r];
+        const dx = x - rp.x;
+        const dz2 = z - rp.z;
+        const d = Math.sqrt(dx * dx + dz2 * dz2);
+        const to = (time - rp.t0) - d / 19;
+        if (to > -0.8 && to < 2.0) {
+          const q = (to - 0.22) / 0.42;
+          rip += Math.exp(-q * q * 0.5) * Math.exp(-d / 62);
+        }
+      }
+
+      const target = WFREQ * time + x * 0.20 + z * 0.115;
+      theta[i] += dt * (omega[i] + pull * part[i] * Math.sin(target - theta[i]) + rip * 5.0 * Math.sin(target - theta[i] + 1.7));
+      theta[i] += (Math.random() - 0.5) * 0.22 * dt * (1 - 0.8 * S);
+
+      let a = theta[i] % TAU;
+      if (a < 0) a += TAU;
+      if (a > Math.PI) a -= TAU;
+
+      const pulse = Math.exp(-(a * a) / (2 * sigma * sigma));
+      avg += pulse;
+
+      let b = 0.17 + pulse * 0.85;
+      b *= dofGain[i] * gain[i];
+      b += rip * 2.10 * dofGain[i];
+
+      brightArr[i] = b;
+    }
+
+    glow += (avg / N * 1.7 - glow) * Math.min(1, dt * 3.0);
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      if (time - ripples[i].t0 > 6) ripples.splice(i, 1);
+    }
+  }
+
+  // ------------------------------------------------------------------ audio
+
+  let audio = null;
+  let audioReady = false;
+  let muted = false;
+
+  function initAudio() {
+    if (audio) {
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      return;
+    }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+
+    const ctx = new Ctx();
+    const master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ctx.destination);
+
+    // wind
+    const len = ctx.sampleRate * 4;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let lastN = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      lastN = (lastN + 0.02 * w) / 1.02;
+      data[i] = lastN * 3.2;
+    }
+    const wind = ctx.createBufferSource();
+    wind.buffer = buf;
+    wind.loop = true;
+    const windLP = ctx.createBiquadFilter();
+    windLP.type = 'lowpass';
+    windLP.frequency.value = 380;
+    const windG = ctx.createGain();
+    windG.gain.value = 0.06;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.061;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.028;
+    lfo.connect(lfoG).connect(windG.gain);
+    wind.connect(windLP).connect(windG).connect(master);
+    wind.start();
+    lfo.start();
+
+    // low drone
+    for (const [freq, g] of [[55, 0.020], [82.5, 0.012], [110, 0.006]]) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      const og = ctx.createGain();
+      og.gain.value = g;
+      const breathe = ctx.createOscillator();
+      breathe.frequency.value = 0.021 + Math.random() * 0.03;
+      const bg = ctx.createGain();
+      bg.gain.value = g * 0.45;
+      breathe.connect(bg).connect(og.gain);
+      o.connect(og).connect(master);
+      o.start();
+      breathe.start();
+    }
+
+    const voices = [];
+    for (let i = 0; i < 4; i++) {
+      voices.push({
+        freq: 4150 + Math.random() * 950,
+        pan: Math.random() * 1.6 - 0.8,
+        next: ctx.currentTime + 0.4 + Math.random() * 1.6
+      });
+    }
+
+    function chirp(t, freq, pan) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      const p = ctx.createStereoPanner();
+      p.pan.value = pan;
+      o.connect(g).connect(p).connect(master);
+      const pulses = 3 + (Math.random() < 0.4 ? 1 : 0);
+      for (let k = 0; k < pulses; k++) {
+        const ts = t + k * 0.048;
+        g.gain.setValueAtTime(0, ts);
+        g.gain.linearRampToValueAtTime(0.055, ts + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0006, ts + 0.038);
+      }
+      o.start(t);
+      o.stop(t + pulses * 0.05 + 0.05);
+    }
+
+    function tick() {
+      if (!audioReady) return;
+      const now = ctx.currentTime;
+      for (const v of voices) {
+        if (v.next < now + 0.5) {
+          chirp(Math.max(v.next, now + 0.02), v.freq, v.pan);
+          v.next = Math.max(v.next, now) + 0.9 + Math.random() * 2.4;
+        }
+      }
+    }
+
+    audio = { ctx, master, voices };
+    audioReady = true;
+    setInterval(tick, 220);
+
+    if (!muted) {
+      master.gain.exponentialRampToValueAtTime(0.75, ctx.currentTime + 5);
+    }
+  }
+
+  function plink(pan) {
+    if (!audio || muted) return;
+    const ctx = audio.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(760, t);
+    o.frequency.exponentialRampToValueAtTime(330, t + 0.32);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.055, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + 1.4);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    o.connect(g).connect(p).connect(audio.master);
+    o.start(t);
+    o.stop(t + 1.5);
+  }
+
+  function setMuted(m) {
+    muted = m;
+    const btn = document.getElementById('sound');
+    btn.classList.toggle('muted', muted);
+    btn.setAttribute('aria-pressed', String(!muted));
+    if (!audio) return;
+    if (muted) audio.master.gain.setTargetAtTime(0.0001, audio.ctx.currentTime, 0.15);
+    else audio.master.gain.setTargetAtTime(0.75, audio.ctx.currentTime, 0.6);
+  }
+
+  // ------------------------------------------------------------------- view
+
+  function render() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const aspect = w / h;
+
+    const eye = [camX, camY, 0];
+    const target = [camX * 0.92, camY - 0.55, -12];
+    const view = lookAt(eye, target, [0, 1, 0]);
+    const proj = perspective(FOV, aspect, 0.1, 220);
+    const vp = multiply(proj, view);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // background
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disable(gl.BLEND);
+    gl.useProgram(bgProg);
+    gl.uniform2f(bgU.uRes, w, h);
+    gl.uniform1f(bgU.uTime, time);
+    gl.uniform1f(bgU.uParX, camX);
+    gl.uniform1f(bgU.uParY, camY - 1.55);
+    gl.uniform1f(bgU.uGlow, glow);
+    gl.bindVertexArray(bgVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // grass
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.useProgram(grProg);
+    gl.uniformMatrix4fv(grU.uVP, false, vp);
+    gl.uniform1f(grU.uTime, time);
+    gl.uniform1f(grU.uGlow, glow);
+    gl.bindVertexArray(grVao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, NG);
+
+    // fireflies
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(ffProg);
+    gl.uniformMatrix4fv(ffU.uVP, false, vp);
+    gl.uniform2f(ffU.uRes, w, h);
+    gl.uniform1f(ffU.uTanHalf, TAN_HALF);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, ffPosBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, posArr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ffBrightBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, brightArr);
+
+    gl.bindVertexArray(ffVao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, N);
+
+    // post
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.useProgram(postProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(postU.uScene, 0);
+    gl.uniform2f(postU.uRes, w, h);
+    gl.uniform1f(postU.uTime, time);
+    gl.uniform1f(postU.uFade, fade);
+    gl.bindVertexArray(bgVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    time += dt;
+
+    fade = Math.min(1, fade + dt * 0.5);
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------ input
+
+  const intro = document.getElementById('intro');
+  const hint = document.getElementById('hint');
+  const soundBtn = document.getElementById('sound');
+
+  function start() {
+    if (intro.classList.contains('gone')) return;
+    intro.classList.add('gone');
+    intro.setAttribute('aria-hidden', 'true');
+    intro.removeAttribute('tabindex');
+    setTimeout(() => { intro.style.display = 'none'; }, 1800);
+    started = true;
+    startedAt = time;
+    initAudio();
+    setTimeout(() => { hint.classList.add('show'); }, 2400);
+    setTimeout(() => { hint.classList.add('fade'); }, 15000);
+  }
+
+  function addRipple(clientX, clientY) {
+    const nx = (clientX / window.innerWidth) * 2 - 1;
+    const dist = 16;
+    const aspect = window.innerWidth / window.innerHeight;
+    const x = camX + nx * dist * TAN_HALF * aspect;
+    const z = -dist;
+    ripples.push({ x, z, t0: time });
+    if (ripples.length > 5) ripples.shift();
+    plink(nx * 0.7);
+  }
+
+  intro.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    start();
+  });
+
+  soundBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+  });
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!audio) initAudio();
+    setMuted(!muted);
+  });
+
+  intro.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      start();
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
+    const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+    mouse.tx = nx * 1.5;
+    mouse.ty = ny;
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target === soundBtn) return;
+    if (intro.classList.contains('gone')) {
+      addRipple(e.clientX, e.clientY);
+    } else {
+      start();
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  // ------------------------------------------------------------------- boot
+
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
