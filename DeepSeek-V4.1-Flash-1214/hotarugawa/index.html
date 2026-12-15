@@ -1,0 +1,1274 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>蛍河 — Hotarugawa</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #010305; overflow: hidden; }
+  body {
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+    cursor: crosshair;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: fixed; inset: 0; pointer-events: none; }
+  #title {
+    position: absolute; left: 50%; top: 8.5vh; transform: translateX(-50%);
+    text-align: center; opacity: 0;
+    animation: rise 3.2s ease .5s forwards;
+    transition: opacity 3s ease;
+  }
+  #title.fade { opacity: 0 !important; animation: none; }
+  #title h1 {
+    font-weight: 500; font-size: clamp(2.6rem, 7vw, 5.4rem);
+    letter-spacing: .44em; padding-left: .44em;
+    color: rgba(255, 247, 224, .94);
+    text-shadow: 0 0 20px rgba(214, 255, 120, .34), 0 0 52px rgba(170, 230, 90, .16);
+  }
+  #title p {
+    margin-top: .9rem;
+    font-family: "Optima", "Avenir Next", "Helvetica Neue", sans-serif;
+    font-size: clamp(.56rem, 1vw, .78rem);
+    letter-spacing: .5em; padding-left: .5em;
+    color: rgba(224, 240, 222, .55); text-transform: uppercase;
+  }
+  #hint {
+    position: absolute; left: 50%; bottom: 4.4vh; transform: translateX(-50%);
+    text-align: center; white-space: nowrap;
+    font-size: clamp(.72rem, 1.15vw, .92rem);
+    letter-spacing: .26em; padding-left: .26em;
+    color: rgba(240, 238, 214, .62);
+    opacity: 0; animation: rise 2.6s ease 4s forwards;
+    transition: opacity 2.2s ease;
+  }
+  #hint.fade { opacity: 0 !important; animation: none; }
+  #hint b { font-weight: 500; color: rgba(255, 248, 222, .92); }
+  #hint i { font-style: normal; opacity: .35; padding: 0 .7em; }
+  #hint small {
+    display: block; margin-top: .6rem;
+    font-size: .66em; letter-spacing: .32em;
+    color: rgba(220, 232, 210, .4);
+  }
+  #audio {
+    position: absolute; right: 3.2vw; top: 3.8vh;
+    font-family: "Optima", "Avenir Next", "Helvetica Neue", sans-serif;
+    font-size: .66rem; letter-spacing: .32em;
+    color: rgba(230, 240, 220, .38);
+    opacity: 0; animation: rise 2s ease 6s forwards;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translate(-50%, 10px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+  }
+  #audio { animation-name: appear; }
+  @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="A night river full of fireflies, blinking in rhythm"></canvas>
+<div class="overlay">
+  <div id="title">
+    <h1>蛍河</h1>
+    <p>Hotarugawa &middot; a river learning to breathe in light</p>
+  </div>
+  <div id="hint">
+    <b>なぞる</b> リズムが乱れる<i>/</i><b>押す</b> 呼びかける
+    <small>音が鳴ります &middot; M で消音</small>
+  </div>
+  <div id="audio">音 · on</div>
+</div>
+<script>
+(() => {
+  'use strict';
+
+  // ───────────────────────── helpers ─────────────────────────
+  const TAU = Math.PI * 2;
+  const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+  const gauss = () => {
+    let u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
+  };
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const mod1 = (x) => x - Math.floor(x);
+
+  const cv = document.getElementById('scene');
+  const ctx = cv.getContext('2d', { alpha: false });
+  const $title = document.getElementById('title');
+  const $hint = document.getElementById('hint');
+  const $audio = document.getElementById('audio');
+
+  // ───────────────────────── state ─────────────────────────
+  const HZ = 0.53;                 // horizon line, fraction of height
+  const BOAT_D = 0.68;             // boat depth
+  const TREE_MARGIN = 90;
+
+  let W = 0, H = 0, DPR = 1, horizon = 0, cx = 0;
+  let skyGrad = null, waterGrad = null, treeLayer = null, vignette = null;
+  let time = 0, lastNow = 0, startedAt = 0;
+
+  let stars = [], ff = [], orderIdx = [], moonGlints = [], waterGlints = [];
+  let reeds = [], hangLeaves = [], hangStems = [], waves = [], ripples = [], blobs = [];
+  let orderR = 0, lastChime = -10;
+
+  const grid = new Map();
+  const pointer = { x: 0, y: 0, px: 0, py: 0, active: false };
+  const cam = { x: 0, y: 0 };
+  const boat = { x: 0, y: 0, s: 1, rot: 0 };
+  const lantern = { x: 0, y: 0, phase: 0, rate: 0.5, vis: 0 };
+  const SPR = {};
+
+  function waterY(d) { return horizon + (H - horizon) * Math.pow(clamp(d, 0, 1), 1.55); }
+  function halfW(d) { return lerp(W * 0.012, W * 0.35, Math.pow(clamp(d, 0, 1), 1.22)); }
+
+  // ───────────────────────── sprites ─────────────────────────
+  function radialSprite(size, stops) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    for (const [o, col] of stops) gr.addColorStop(o, col);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, size, size);
+    return c;
+  }
+
+  function makeRing() {
+    const s = 256, c = document.createElement('canvas');
+    c.width = c.height = s;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,240,190,0)');
+    gr.addColorStop(0.74, 'rgba(255,240,190,0)');
+    gr.addColorStop(0.81, 'rgba(255,244,196,0.40)');
+    gr.addColorStop(0.85, 'rgba(255,236,170,0.90)');
+    gr.addColorStop(0.90, 'rgba(230,240,150,0.22)');
+    gr.addColorStop(1, 'rgba(200,230,120,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, s, s);
+    return c;
+  }
+
+  function makeMoon() {
+    const s = 160, c = document.createElement('canvas');
+    c.width = c.height = s;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,250,236,1)');
+    gr.addColorStop(0.17, 'rgba(255,248,226,0.97)');
+    gr.addColorStop(0.22, 'rgba(255,240,205,0.36)');
+    gr.addColorStop(0.46, 'rgba(205,238,220,0.11)');
+    gr.addColorStop(1, 'rgba(170,225,205,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, s, s);
+    return c;
+  }
+
+  // boat sprite, drawn in 320x200 coordinates, waterline at y = 132, lantern at (246, 68)
+  function makeBoat() {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 400;
+    const g = c.getContext('2d');
+    g.scale(2, 2);
+    const dark = '#010609';
+    g.fillStyle = dark;
+    g.strokeStyle = dark;
+    g.lineCap = 'round';
+    // lantern pole at the bow
+    g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(240, 126); g.quadraticCurveTo(246, 96, 246, 62); g.stroke();
+    // hull
+    g.beginPath();
+    g.moveTo(34, 112);
+    g.quadraticCurveTo(42, 136, 96, 138);
+    g.lineTo(226, 138);
+    g.quadraticCurveTo(276, 136, 292, 104);
+    g.quadraticCurveTo(268, 124, 232, 122);
+    g.lineTo(88, 122);
+    g.quadraticCurveTo(50, 122, 34, 112);
+    g.closePath(); g.fill();
+    // small arched shelter amidships
+    g.beginPath();
+    g.moveTo(134, 122); g.quadraticCurveTo(160, 76, 192, 122);
+    g.closePath(); g.fill();
+    // boatman
+    g.beginPath();
+    g.moveTo(92, 122);
+    g.quadraticCurveTo(86, 92, 96, 84);
+    g.quadraticCurveTo(108, 84, 110, 94);
+    g.quadraticCurveTo(114, 108, 112, 122);
+    g.closePath(); g.fill();
+    g.beginPath(); g.arc(100, 74, 8.5, 0, TAU); g.fill();
+    // conical hat
+    g.beginPath();
+    g.moveTo(97, 47);
+    g.quadraticCurveTo(104, 62, 126, 72);
+    g.quadraticCurveTo(98, 80, 70, 72);
+    g.quadraticCurveTo(92, 62, 97, 47);
+    g.closePath(); g.fill();
+    // oar
+    g.lineWidth = 2.2;
+    g.beginPath(); g.moveTo(116, 100); g.lineTo(178, 146); g.stroke();
+    // lantern body
+    g.fillStyle = '#ffd27d';
+    g.beginPath(); g.ellipse(246, 68, 8.5, 11, 0, 0, TAU); g.fill();
+    g.fillStyle = '#fff4d2';
+    g.beginPath(); g.ellipse(246, 68, 4, 5.5, 0, 0, TAU); g.fill();
+    g.fillStyle = dark;
+    g.fillRect(239, 55, 14, 3.5);
+    // faint rim light on the gunwale
+    g.strokeStyle = 'rgba(130,190,180,0.20)';
+    g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(86, 122); g.lineTo(230, 122); g.stroke();
+    return c;
+  }
+
+  function buildSprites() {
+    SPR.glow = radialSprite(64, [
+      [0, 'rgba(255,255,240,1)'],
+      [0.10, 'rgba(255,252,215,0.98)'],
+      [0.24, 'rgba(232,255,150,0.46)'],
+      [0.50, 'rgba(175,240,90,0.14)'],
+      [1, 'rgba(130,215,60,0)']
+    ]);
+    SPR.reflect = radialSprite(96, [
+      [0, 'rgba(236,255,175,0.9)'],
+      [0.30, 'rgba(196,244,110,0.34)'],
+      [0.65, 'rgba(140,220,80,0.08)'],
+      [1, 'rgba(120,200,60,0)']
+    ]);
+    SPR.amber = radialSprite(96, [
+      [0, 'rgba(255,240,205,1)'],
+      [0.12, 'rgba(255,214,130,0.8)'],
+      [0.32, 'rgba(255,170,70,0.32)'],
+      [0.62, 'rgba(240,140,50,0.09)'],
+      [1, 'rgba(200,110,40,0)']
+    ]);
+    SPR.amberRef = radialSprite(96, [
+      [0, 'rgba(255,206,130,0.85)'],
+      [0.35, 'rgba(220,150,70,0.3)'],
+      [1, 'rgba(160,100,40,0)']
+    ]);
+    SPR.haze = radialSprite(128, [
+      [0, 'rgba(150,225,210,0.75)'],
+      [0.40, 'rgba(90,170,160,0.28)'],
+      [1, 'rgba(50,120,120,0)']
+    ]);
+    SPR.mist = radialSprite(128, [
+      [0, 'rgba(200,232,224,0.55)'],
+      [0.50, 'rgba(140,196,190,0.18)'],
+      [1, 'rgba(100,160,160,0)']
+    ]);
+    SPR.glint = radialSprite(64, [
+      [0, 'rgba(255,246,220,0.95)'],
+      [0.40, 'rgba(230,240,210,0.35)'],
+      [1, 'rgba(200,230,210,0)']
+    ]);
+    SPR.teal = radialSprite(64, [
+      [0, 'rgba(170,235,225,0.8)'],
+      [0.40, 'rgba(110,190,185,0.28)'],
+      [1, 'rgba(80,150,150,0)']
+    ]);
+    SPR.ring = makeRing();
+    SPR.moon = makeMoon();
+    SPR.boat = makeBoat();
+  }
+
+  // ───────────────────────── scene construction ─────────────────────────
+  function bakeTrees() {
+    const MW = W + TREE_MARGIN * 2;
+    const c = document.createElement('canvas');
+    c.width = Math.round(MW * DPR);
+    c.height = Math.round(H * DPR);
+    const g = c.getContext('2d');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const cxT = cx + TREE_MARGIN;
+    blobs = [];
+
+    // bank ground wedges (so nothing bright can ever show through)
+    for (const side of [-1, 1]) {
+      const g1 = g.createLinearGradient(0, horizon, 0, H);
+      g1.addColorStop(0, 'rgba(8,25,29,1)');
+      g1.addColorStop(0.35, 'rgba(3,11,14,1)');
+      g1.addColorStop(1, 'rgba(1,4,6,1)');
+      g.fillStyle = g1;
+      g.beginPath();
+      g.moveTo(cxT + side * (W * 0.5 + TREE_MARGIN + 40), horizon - 3);
+      g.lineTo(cxT + side * halfW(0), horizon - 2);
+      g.lineTo(cxT + side * (halfW(1) + 30), H + 2);
+      g.lineTo(cxT + side * (W * 0.5 + TREE_MARGIN + 40), H + 2);
+      g.closePath();
+      g.fill();
+    }
+
+    // two rows of far tree line along the horizon, parting at the river's source
+    for (let layer = 0; layer < 2; layer++) {
+      const col = layer === 0 ? [14, 39, 45] : [8, 25, 31];
+      const baseY = horizon + (layer === 0 ? 0 : 3);
+      const gap = halfW(0) + 10 + layer * 6;
+      for (let x = -40; x < MW + 40; x += rand(18, 38)) {
+        const dxg = Math.abs(x - cxT);
+        if (dxg < gap) continue;
+        const h = H * (0.035 + 0.05 * Math.random()) * (layer === 0 ? 0.9 : 1.15) *
+          (0.6 + smooth(clamp((dxg - gap) / (W * 0.4), 0, 1)) * 0.7);
+        g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${layer === 0 ? 0.85 : 0.95})`;
+        g.beginPath();
+        g.ellipse(x + rand(-6, 6), baseY - h * 0.35 + (layer ? 4 : 0), h * rand(0.9, 1.6), h * 0.8, 0, 0, TAU);
+        g.fill();
+      }
+    }
+
+    // mangrove walls on both banks
+    for (const side of [-1, 1]) {
+      const clumps = 19;
+      for (let k = 0; k < clumps; k++) {
+        const d = clamp(0.05 + 0.97 * Math.pow(k / (clumps - 1), 0.9) + rand(-0.02, 0.02), 0.04, 1.03);
+        const yw = waterY(d);
+        const xE = cxT + side * halfW(d);
+        const bankSpan = side < 0 ? xE : (MW - xE);
+        const off = bankSpan * rand(0.08, 0.62) + rand(0, 18);
+        const cxp = xE + side * off;
+        const R = H * (0.028 + 0.11 * d) * rand(0.8, 1.15);
+        const cyp = yw - R * rand(0.9, 1.6);
+        const mix = 1 - d;
+        const rc = [lerp(3, 11, mix), lerp(9, 30, mix), lerp(12, 36, mix)];
+        const rcol = `${rc[0] | 0},${rc[1] | 0},${rc[2] | 0}`;
+        const dcol = `${(rc[0] * 0.55) | 0},${(rc[1] * 0.55) | 0},${(rc[2] * 0.55) | 0}`;
+
+        // prop roots reaching into the water
+        g.strokeStyle = `rgba(${dcol},0.95)`;
+        const nRoots = 2 + ((Math.random() * 2) | 0);
+        for (let j = 0; j < nRoots; j++) {
+          const rx0 = xE + side * rand(-4, R * 0.7);
+          const ry0 = yw + rand(-R * 0.25, R * 0.1);
+          g.lineWidth = Math.max(0.8, R * 0.05 * rand(0.6, 1.3));
+          g.beginPath();
+          g.moveTo(rx0, ry0);
+          g.quadraticCurveTo(rx0 + rand(-R * 0.15, R * 0.15), yw + R * 0.4, rx0 + side * rand(0, R * 0.25), yw + R * rand(0.5, 0.95));
+          g.stroke();
+        }
+        // trunk
+        g.fillStyle = `rgba(${dcol},0.95)`;
+        g.fillRect(cxp - R * 0.09, cyp, R * 0.18, Math.max(0, yw - cyp + 4));
+        // canopy
+        g.fillStyle = `rgba(${rcol},0.92)`;
+        const n = 12;
+        for (let j = 0; j < n; j++) {
+          const a = rand(TAU), rr = Math.sqrt(Math.random());
+          const px = cxp + Math.cos(a) * rr * R * 1.4;
+          const py = cyp + Math.sin(a) * rr * R * 0.8;
+          const pr = R * rand(0.35, 0.7);
+          g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill();
+        }
+        // faint moonlit crown
+        g.fillStyle = `rgba(30,66,64,${0.10 * Math.min(1, d * 1.1)})`;
+        g.beginPath(); g.ellipse(cxp - R * 0.1, cyp - R * 0.45, R * 1.0, R * 0.4, 0, 0, TAU); g.fill();
+
+        blobs.push({ x: cxp, y: cyp, rx: R * 1.25, ry: R * 0.75, d, R });
+      }
+    }
+
+    // low fringe of bushes and bank grass along the waterline, so the bank edge is scalloped
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 46; k++) {
+        const d = 0.04 + 0.97 * Math.pow((k + rand(-0.4, 0.4)) / 46, 0.85);
+        const dc = clamp(d, 0.03, 1.02);
+        const yw = waterY(dc);
+        const xE = cxT + side * halfW(dc);
+        const r = (2.5 + 15 * dc) * rand(0.55, 1.45);
+        const mix = 1 - dc;
+        const rc = [lerp(2, 9, mix), lerp(6, 24, mix), lerp(8, 29, mix)];
+        g.fillStyle = `rgba(${rc[0] | 0},${rc[1] | 0},${rc[2] | 0},0.96)`;
+        g.beginPath();
+        g.arc(xE + side * rand(-r * 0.5, r * 0.7), yw - r * 0.25, r, 0, TAU);
+        g.fill();
+      }
+    }
+    treeLayer = c;
+  }
+
+  function buildBranches() {
+    hangLeaves = [];
+    hangStems = [];
+    const sc = Math.min(W, H) / 900;
+    for (const side of [-1, 1]) {
+      const baseX = cx + side * (W * 0.5 - W * 0.02);
+      const baseY = -H * 0.04;
+      const tipX = cx + side * (W * 0.5 - W * 0.30);
+      const tipY = H * (side < 0 ? 0.20 : 0.17);
+      const ctlX = cx + side * (W * 0.5 - W * 0.10);
+      const ctlY = H * 0.06;
+      hangStems.push({ baseX, baseY, ctlX, ctlY, tipX, tipY, w: 7 * sc });
+      const n = 15;
+      for (let i = 0; i < n; i++) {
+        const u = clamp((i + rand(-0.3, 0.3)) / (n - 1), 0, 1);
+        const ix = (1 - u) * (1 - u) * baseX + 2 * (1 - u) * u * ctlX + u * u * tipX;
+        const iy = (1 - u) * (1 - u) * baseY + 2 * (1 - u) * u * ctlY + u * u * tipY;
+        const rx = W * rand(0.016, 0.034) * (0.55 + u * 0.75) * (0.7 + sc * 0.3);
+        const ry = rx * rand(0.22, 0.36);
+        const rot = (side < 0 ? 1 : -1) * rand(0.25, 1.25) + rand(-0.4, 0.4);
+        const px = ix + rand(-W * 0.012, W * 0.012);
+        const py = iy + rand(H * 0.012, H * 0.05);
+        hangLeaves.push({ px, py, rx, ry, rot, side, u });
+      }
+    }
+  }
+
+  function buildReeds() {
+    reeds = [];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 30; i++) {
+        const u = Math.pow(Math.random(), 1.25);            // 0 outer .. 1 inner
+        const x = side < 0 ? lerp(-W * 0.02, W * 0.165, u) : W - lerp(-W * 0.02, W * 0.165, u);
+        const len = H * (0.08 + 0.34 * Math.pow(1 - u * 0.85, 1.3) * rand(0.55, 1));
+        reeds.push({
+          x, y: H + 6, len,
+          lean: -side * rand(-0.28, 0.34),
+          amp: rand(0.025, 0.06),
+          sp: rand(0.45, 0.95),
+          ph: rand(TAU),
+          w: lerp(1.2, 3.4, len / (0.42 * H))
+        });
+      }
+    }
+  }
+
+  function buildFireflies() {
+    ff = [];
+    const total = Math.round(clamp((W * H) / 1500000 * 780, 540, 1000));
+    const nHang = 12;
+    const nBank = Math.round(total * 0.36);
+    const nRiver = total - nHang - nBank;
+
+    const mk = (hx, hy, d, kind) => {
+      const dc = Math.pow(clamp(d, 0, 1.2), 1.15);
+      const size = lerp(2.0, 11.5, dc) * (kind === 'bank' ? 0.9 : 1) * (kind === 'hang' ? 1.15 : 1);
+      return {
+        hx, hy, d, kind,
+        par: kind === 'bank' ? 0.32 : kind === 'hang' ? 1.1 : 0.5 + 0.5 * Math.min(d, 1),
+        size,
+        alpha: lerp(0.55, 1, Math.pow(clamp(d, 0, 1.2), 0.9)),
+        phase: Math.random(),
+        rate: 0.52 + gauss() * 0.045,
+        vis: 0, reveal: 0, delay: rand(0.3, 4.5),
+        ws1: rand(0.25, 0.7), ws2: rand(0.2, 0.6), wp1: rand(TAU), wp2: rand(TAU),
+        wr: rand(4, 14) * (0.35 + Math.min(d, 1) * 0.9),
+        x: hx, y: hy, fired: false
+      };
+    };
+
+    // in the mangroves
+    for (let i = 0; i < nBank; i++) {
+      const b = blobs[(Math.random() * blobs.length) | 0];
+      const a = rand(TAU), rr = Math.pow(Math.random(), 0.6) * 0.95;
+      const hx = b.x + Math.cos(a) * rr * b.rx;
+      const hy = b.y + Math.sin(a) * rr * b.ry + rand(-b.R * 0.15, b.R * 0.25);
+      ff.push(mk(hx, hy, b.d, 'bank'));
+    }
+    // over the river
+    for (let i = 0; i < nRiver; i++) {
+      const d = 0.06 + 0.94 * Math.pow(Math.random(), 0.72);
+      const yw = waterY(d), hw = halfW(d);
+      const hx = cx + rand(-1, 1) * hw * 0.9;
+      const hy = yw - H * (0.012 + (0.05 + 0.22 * d) * Math.pow(Math.random(), 1.25));
+      ff.push(mk(hx, hy, d, 'river'));
+    }
+    // in the overhanging branches
+    for (let i = 0; i < nHang && hangLeaves.length; i++) {
+      const l = hangLeaves[(Math.random() * hangLeaves.length) | 0];
+      const a = rand(TAU), rr = Math.sqrt(Math.random()) * 0.85;
+      ff.push(mk(l.px + Math.cos(a) * l.rx * rr, l.py + Math.sin(a) * l.ry * rr, 1.2, 'hang'));
+    }
+
+    // seed a few pockets of shared rhythm so the first heartbeats show early
+    const cell = Math.max(70, Math.min(W, H) * 0.09);
+    const pocket = new Map();
+    for (const f of ff) {
+      if (f.kind === 'hang') continue;
+      const key = Math.floor(f.hx / cell) + ',' + Math.floor(f.hy / cell);
+      if (!pocket.has(key)) pocket.set(key, Math.random() < 0.3 ? Math.random() : -1);
+      const p = pocket.get(key);
+      if (p >= 0) f.phase = mod1(p + gauss() * 0.02);
+    }
+
+    orderIdx = ff.map((_, i) => i).sort((a, b) => ff[a].d - ff[b].d);
+  }
+
+  function buildGlints() {
+    moonGlints = [];
+    for (let i = 0; i < 22; i++) {
+      moonGlints.push({
+        d: 0.06 + 0.94 * Math.pow(Math.random(), 0.85),
+        xoff: gauss() * 0.35, ph: rand(TAU), sp: rand(1.2, 3.0),
+        wf: rand(0.35, 1), hf: rand(0.6, 1.4)
+      });
+    }
+    waterGlints = [];
+    for (let i = 0; i < 56; i++) {
+      waterGlints.push({
+        d: 0.05 + 0.95 * Math.pow(Math.random(), 0.8),
+        xoff: rand(-1, 1), ph: rand(TAU), sp: rand(0.8, 2.4),
+        wf: rand(0.15, 0.55), hf: rand(0.5, 1.2)
+      });
+    }
+    stars = [];
+    for (let i = 0; i < 130; i++) {
+      const y = Math.pow(Math.random(), 1.4) * horizon * 0.86;
+      stars.push({
+        x: rand(-40, W + 40), y,
+        r: rand(0.7, 1.7) * (1 - y / horizon * 0.5),
+        a: rand(0.25, 0.85), tw: rand(0.4, 2.2), ph: rand(TAU)
+      });
+    }
+  }
+
+  function makeVignette() {
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * DPR);
+    c.height = Math.round(H * DPR);
+    const g = c.getContext('2d');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const gr = g.createRadialGradient(cx, H * 0.5, Math.min(W, H) * 0.30, cx, H * 0.5, Math.hypot(W, H) * 0.56);
+    gr.addColorStop(0, 'rgba(0,3,6,0)');
+    gr.addColorStop(0.6, 'rgba(0,3,6,0.34)');
+    gr.addColorStop(1, 'rgba(0,2,4,0.86)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+    const g2 = g.createLinearGradient(0, 0, 0, H * 0.24);
+    g2.addColorStop(0, 'rgba(0,2,5,0.42)');
+    g2.addColorStop(1, 'rgba(0,2,5,0)');
+    g.fillStyle = g2;
+    g.fillRect(0, 0, W, H * 0.24);
+    vignette = c;
+  }
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, window.innerWidth);
+    H = Math.max(240, window.innerHeight);
+    cx = W * 0.5;
+    horizon = H * HZ;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    skyGrad = ctx.createLinearGradient(0, 0, 0, horizon + 20);
+    skyGrad.addColorStop(0, '#01030a');
+    skyGrad.addColorStop(0.55, '#041019');
+    skyGrad.addColorStop(0.88, '#0a2731');
+    skyGrad.addColorStop(1, '#123a3e');
+
+    waterGrad = ctx.createLinearGradient(0, horizon, 0, H);
+    waterGrad.addColorStop(0, '#1b4a4c');
+    waterGrad.addColorStop(0.10, '#0e3036');
+    waterGrad.addColorStop(0.45, '#06181e');
+    waterGrad.addColorStop(1, '#010609');
+
+    bakeTrees();
+    buildBranches();
+    buildReeds();
+    buildGlints();
+    buildFireflies();
+    makeVignette();
+
+    if (!pointer.active) { pointer.x = W / 2; pointer.y = H * 0.45; pointer.px = pointer.x; pointer.py = pointer.y; }
+  }
+
+  // ───────────────────────── simulation ─────────────────────────
+  function updateCamera(dt) {
+    const ox = -(pointer.x - W / 2) * 0.028;
+    const oy = -(pointer.y - H * 0.5) * 0.018;
+    const k = Math.min(1, dt * 1.8);
+    cam.x += (ox - cam.x) * k;
+    cam.y += (oy - cam.y) * k;
+  }
+
+  function updateBoat(t) {
+    const yw = waterY(BOAT_D), hw = halfW(BOAT_D);
+    const u = 0.5 - 0.5 * Math.cos(t * TAU / 170 + 0.6);
+    boat.x = cx + lerp(-0.74, 0.74, u) * hw + cam.x * 0.7;
+    boat.y = yw + Math.sin(t * 1.15) * 1.8 + cam.y * 0.7;
+    boat.s = (0.32 + 0.68 * BOAT_D) * Math.min(W, H) / 900 * 0.72;
+    boat.rot = Math.sin(t * 0.9) * 0.012;
+    lantern.x = boat.x + (246 - 160) * boat.s;
+    lantern.y = boat.y + (68 - 132) * boat.s + Math.sin(t * 1.15 + 0.8) * 1.2;
+  }
+
+  function update(dt, t) {
+    updateCamera(dt);
+    updateBoat(t);
+
+    // pointer disturbance (a hand sweeping through the swarm scatters its rhythm)
+    const pvx = (pointer.x - pointer.px) / Math.max(dt, 1e-3);
+    const pvy = (pointer.y - pointer.py) / Math.max(dt, 1e-3);
+    pointer.px = pointer.x; pointer.py = pointer.y;
+    const pspeed = Math.hypot(pvx, pvy);
+    const disturbI = pointer.active ? clamp((pspeed - 160) / 1000, 0, 1) : 0;
+    const disturbR = Math.min(W, H) * 0.125;
+    const disturbR2 = disturbR * disturbR;
+
+    const N = ff.length;
+    const minDim = Math.min(W, H);
+    const R = minDim * 0.105;
+    const R2 = R * R;
+    grid.clear();
+
+    // positions + spatial hash
+    const windX = Math.sin(t * 0.11) * W * 0.013 + Math.sin(t * 0.27 + 1.3) * W * 0.006;
+    const windY = Math.sin(t * 0.09 + 2.0) * H * 0.008 + Math.sin(t * 0.23 + 0.5) * H * 0.004;
+    const lx = lantern.x, ly = lantern.y;
+    const gatherR = minDim * 0.30, gatherR2 = gatherR * gatherR;
+    for (let i = 0; i < N; i++) {
+      const f = ff[i];
+      let gx = 0, gy = 0;
+      if (f.kind === 'river') {
+        const dx = lx - f.hx, dy = ly - f.hy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < gatherR2) {
+          const g = 1 - Math.sqrt(d2) / gatherR;
+          gx = dx * g * 0.42;
+          gy = dy * g * 0.42;
+        }
+      }
+      f.x = f.hx + gx + Math.sin(t * f.ws1 + f.wp1) * f.wr + windX * f.par + cam.x * f.par;
+      f.y = f.hy + gy + Math.cos(t * f.ws2 + f.wp2) * f.wr * 0.55 + windY * f.par + cam.y * f.par;
+      const key = (Math.floor(f.x / R) + 512) * 1024 + (Math.floor(f.y / R) + 512);
+      let arr = grid.get(key);
+      if (!arr) { arr = []; grid.set(key, arr); }
+      arr.push(i);
+    }
+
+    const q = [];
+    let firedCount = 0;
+    const fire = (i) => {
+      const f = ff[i];
+      f.fired = true;
+      f.phase -= Math.floor(f.phase);
+      if (f.phase < 0) f.phase = 0;
+      firedCount++;
+      q.push(i);
+    };
+
+    // the lantern keeps its own steady beat and teaches it to whoever is near
+    lantern.phase += lantern.rate * dt;
+    lantern.vis *= Math.exp(-dt * 4.2);
+    if (lantern.phase >= 1) {
+      lantern.phase -= Math.floor(lantern.phase);
+      lantern.vis = 1;
+      const RL = minDim * 0.27, RL2 = RL * RL;
+      for (let i = 0; i < N; i++) {
+        const f = ff[i];
+        const dx = f.x - lx, dy = f.y - ly;
+        if (dx * dx + dy * dy > RL2) continue;
+        const u = 1 - f.phase;
+        const x = 1 - u * u * u + 0.10;
+        if (x >= 1) fire(i);
+        else f.phase = 1 - Math.cbrt(1 - x);
+      }
+    }
+
+    // coupling strength breathes: the swarm falls into and out of step over ~50 s
+    const cyc = 0.5 + 0.5 * Math.sin(TAU * t / 50 - Math.PI / 2);
+    const eps = 0.0025 + 0.075 * Math.pow(cyc, 2.4);
+
+    // free advance
+    for (let i = 0; i < N; i++) {
+      const f = ff[i];
+      if (f.fired) continue;
+      let ph = f.phase + f.rate * dt + (Math.random() - 0.5) * 0.22 * dt;
+      if (disturbI > 0) {
+        const dx = f.x - pointer.x, dy = f.y - pointer.y;
+        if (dx * dx + dy * dy < disturbR2) ph += (Math.random() - 0.5) * disturbI * 2.6 * dt;
+      }
+      f.phase = ph;
+      if (ph >= 1) fire(i);
+    }
+
+    // call waves (a click sends a ring of "wake up" outward)
+    for (let k = waves.length - 1; k >= 0; k--) {
+      const w = waves[k];
+      const prev = w.r;
+      w.r += w.speed * dt;
+      for (let i = 0; i < N; i++) {
+        const f = ff[i];
+        if (f.fired) continue;
+        const dx = f.x - w.x, dy = f.y - w.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= prev && d < w.r) {
+          const u = 1 - f.phase;
+          const x = 1 - u * u * u + 0.36;
+          if (x >= 1) fire(i);
+          else f.phase = 1 - Math.cbrt(1 - x);
+        }
+      }
+      if (w.r > w.maxR) waves.splice(k, 1);
+    }
+
+    // pulse-coupled cascade (Mirollo–Strogatz style)
+    let guard = 0;
+    const MAXG = N * 4 + 64;
+    while (q.length && guard++ < MAXG) {
+      const i = q.pop();
+      const a = ff[i];
+      const gxi = Math.floor(a.x / R), gyi = Math.floor(a.y / R);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const arr = grid.get((gxi + ox + 512) * 1024 + (gyi + oy + 512));
+          if (!arr) continue;
+          for (let k = 0; k < arr.length; k++) {
+            const j = arr[k];
+            if (j === i) continue;
+            const b = ff[j];
+            if (b.fired) continue;
+            const dx = a.x - b.x, dy = a.y - b.y;
+            if (dx * dx + dy * dy > R2) continue;
+            const u = 1 - b.phase;
+            const x = 1 - u * u * u + eps;
+            if (x >= 1) fire(j);
+            else b.phase = 1 - Math.cbrt(1 - x);
+          }
+        }
+      }
+    }
+
+    // visuals + order parameter
+    let sx = 0, sy = 0;
+    for (let i = 0; i < N; i++) {
+      const f = ff[i];
+      f.fired = false;
+      const ph = f.phase - Math.floor(f.phase);
+      const near = Math.min(ph, 1 - ph);
+      const target = Math.exp(-(near * near) / 0.0081);
+      const k = Math.min(1, dt * (target > f.vis ? 42 : 7.5));
+      f.vis += (target - f.vis) * k;
+      if (f.reveal < 1) f.reveal = smooth((t - f.delay) / 2.6);
+      const ang = TAU * ph;
+      sx += Math.cos(ang);
+      sy += Math.sin(ang);
+    }
+    orderR = Math.hypot(sx, sy) / N;
+
+    // a synchronized heartbeat rings a soft bell
+    if (firedCount > N * 0.09 && t - lastChime > 1.1) {
+      lastChime = t;
+      Audio.chime(orderR, firedCount / N);
+    }
+
+    for (let k = ripples.length - 1; k >= 0; k--) {
+      if (t - ripples[k].t0 > ripples[k].dur + 0.8) ripples.splice(k, 1);
+    }
+  }
+
+  // ───────────────────────── drawing ─────────────────────────
+  function drawWater(t) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = waterGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW(0) - 2, horizon);
+    ctx.lineTo(cx + halfW(0) + 2, horizon);
+    ctx.lineTo(cx + halfW(1) + 30, H);
+    ctx.lineTo(cx - halfW(1) - 30, H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(SPR.haze, cx - W * 0.33 + cam.x * 0.1, horizon - H * 0.02, W * 0.66, H * 0.24);
+
+    for (const g of moonGlints) {
+      const yw = waterY(g.d), hw = halfW(g.d);
+      const y = yw + g.hf * 0.5;
+      if (y > H) continue;
+      const x = cx + clamp(g.xoff * 0.4, -0.86, 0.86) * hw + cam.x * 0.18 * g.d;
+      const w = Math.max(8, g.wf * hw * 0.95);
+      const h = (1.1 + 3.4 * g.d) * g.hf;
+      const a = clamp(0.16 + 0.13 * Math.sin(t * g.sp + g.ph), 0, 1) * (1 - g.d * 0.35);
+      ctx.globalAlpha = a;
+      ctx.drawImage(SPR.glint, x - w / 2, y - h / 2, w, h);
+    }
+    for (const g of waterGlints) {
+      const yw = waterY(g.d), hw = halfW(g.d);
+      const y = yw + g.hf * 0.5;
+      if (y > H) continue;
+      const x = cx + g.xoff * hw * 0.9 + cam.x * 0.18 * g.d;
+      const w = Math.max(6, g.wf * hw * 0.8);
+      const h = (0.9 + 2.6 * g.d) * g.hf;
+      const a = clamp(0.06 + 0.05 * Math.sin(t * g.sp + g.ph), 0, 1);
+      ctx.globalAlpha = a;
+      ctx.drawImage(SPR.teal, x - w / 2, y - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawReflections(t) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < ff.length; i++) {
+      const f = ff[i];
+      if (f.d > 1.001 || f.reveal <= 0.01) continue;
+      const yw = waterY(f.d);
+      if (Math.abs(f.x - cx) > halfW(f.d) * 1.04) continue;
+      const fl = f.vis;
+      const a = (0.06 + 0.5 * fl) * f.alpha * f.reveal;
+      if (a < 0.012) continue;
+      const wob = Math.sin(t * 1.4 + f.wp1 * 2.0) * (1.2 + 2.2 * f.d);
+      const xr = f.x + Math.sin(t * 0.8 + f.wp2) * 3.0 * (0.3 + f.d);
+      const yr = yw + (yw - f.y) * 0.5 + 2 + wob;
+      if (yr > H + 20 || yr < horizon) continue;
+      const w = f.size * (4.6 + 2.2 * f.d) * (0.8 + 0.3 * fl);
+      const h = f.size * (1.5 + 0.5 * f.d);
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(SPR.reflect, xr - w / 2, yr - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawRipples(t) {
+    if (!ripples.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const r of ripples) {
+      const age = t - r.t0;
+      if (age > r.dur + 0.4) continue;
+      for (let k = 0; k < 3; k++) {
+        const aAge = age - k * 0.17;
+        if (aAge <= 0 || aAge > r.dur) continue;
+        const rr = aAge * r.spd;
+        const al = Math.pow(1 - aAge / r.dur, 2) * 0.30 / (1 + k * 0.6);
+        if (al <= 0.005) continue;
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        ctx.scale(1, 0.30 + 0.08 * Math.min(1, aAge));
+        ctx.globalAlpha = al;
+        ctx.strokeStyle = 'rgba(196,238,228,1)';
+        ctx.lineWidth = 1.6 + k * 0.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMist(t) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const sp = 6 + i * 3;
+      const span = W + 700;
+      const x = ((t * sp + i * 263.7) % span) - 350;
+      const y = horizon + (i - 1.5) * H * 0.022;
+      const w = W * 0.55, h = H * 0.10;
+      ctx.globalAlpha = 0.30 - i * 0.04;
+      ctx.drawImage(SPR.mist, x - w / 2 + cam.x * 0.2, y - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBoat() {
+    const s = boat.s;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    // reflection
+    ctx.save();
+    ctx.translate(boat.x, boat.y + 1);
+    ctx.scale(1, -0.8);
+    ctx.globalAlpha = 0.30;
+    ctx.drawImage(SPR.boat, -160 * s, -132 * s, 320 * s, 200 * s);
+    ctx.restore();
+    // boat
+    ctx.save();
+    ctx.translate(boat.x, boat.y);
+    ctx.rotate(boat.rot);
+    ctx.drawImage(SPR.boat, -160 * s, -132 * s, 320 * s, 200 * s);
+    ctx.restore();
+
+    // lantern glow
+    ctx.globalCompositeOperation = 'lighter';
+    const fl = lantern.vis;
+    let gs = (260 + 260 * fl) * s + 60;
+    ctx.globalAlpha = 0.42 + 0.45 * fl;
+    ctx.drawImage(SPR.amber, lantern.x - gs / 2, lantern.y - gs / 2, gs, gs);
+    gs = (70 + 40 * fl) * s + 20;
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(SPR.amber, lantern.x - gs / 2, lantern.y - gs / 2, gs, gs);
+    // lantern light on the water
+    const yr = boat.y + (boat.y - lantern.y) * 0.55 + 2;
+    const rw = (150 + 60 * fl) * s + 20;
+    ctx.globalAlpha = 0.30 + 0.22 * fl;
+    ctx.drawImage(SPR.amberRef, lantern.x - rw / 2, yr - rw * 0.10, rw, rw * 0.20 + 6);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBranches(t) {
+    ctx.save();
+    ctx.translate(cam.x * 1.1, cam.y * 1.1);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(2,7,10,0.96)';
+    ctx.lineCap = 'round';
+    for (const s of hangStems) {
+      ctx.lineWidth = s.w;
+      ctx.beginPath();
+      ctx.moveTo(s.baseX, s.baseY);
+      ctx.quadraticCurveTo(s.ctlX, s.ctlY, s.tipX, s.tipY);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#010509';
+    for (const l of hangLeaves) {
+      const sw = Math.sin(t * 0.8 + l.px * 0.01 + l.u * 3) * 0.035;
+      ctx.save();
+      ctx.translate(l.px, l.py + Math.sin(t * 1.1 + l.px * 0.013) * 2.0);
+      ctx.rotate(l.rot + sw);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, l.rx, l.ry, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawFireflies() {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < orderIdx.length; k++) {
+      const f = ff[orderIdx[k]];
+      const rv = f.reveal;
+      if (rv <= 0.01) continue;
+      const a0 = f.alpha * rv;
+      // faint body so you can sense the resting swarm
+      ctx.globalAlpha = 0.05 * a0;
+      let s = f.size * 3.0;
+      ctx.drawImage(SPR.glow, f.x - s / 2, f.y - s / 2, s, s);
+      const fl = f.vis;
+      if (fl < 0.02) continue;
+      ctx.globalAlpha = Math.min(1, fl) * a0;
+      s = f.size * (5.0 + 2.4 * fl);
+      ctx.drawImage(SPR.glow, f.x - s / 2, f.y - s / 2, s, s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawWaves() {
+    if (!waves.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const w of waves) {
+      const a = Math.pow(clamp(1 - w.r / w.maxR, 0, 1), 1.15) * 0.85;
+      if (a < 0.01) continue;
+      const D = w.r / 0.42;
+      ctx.globalAlpha = a;
+      ctx.drawImage(SPR.ring, w.x - D / 2, w.y - D / 2, D, D);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawReeds(t) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(1,4,7,0.96)';
+    ctx.lineCap = 'round';
+    for (const b of reeds) {
+      const sway = Math.sin(t * b.sp + b.ph) * b.amp +
+        Math.sin(t * b.sp * 2.3 + b.ph * 2) * b.amp * 0.35 +
+        Math.sin(t * 0.23 + b.x * 0.002) * b.amp * 0.7;
+      const tipX = b.x + b.lean * b.len + sway * b.len;
+      const tipY = b.y - b.len;
+      const ctlX = b.x + b.lean * b.len * 0.35 + sway * b.len * 0.35;
+      const ctlY = b.y - b.len * 0.6;
+      ctx.lineWidth = b.w;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.quadraticCurveTo(ctlX, ctlY, tipX, tipY);
+      ctx.stroke();
+    }
+  }
+
+  function drawGauge(r) {
+    const gx = W - 58, gy = H - 74, rad = 19;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(214,236,220,0.14)';
+    ctx.beginPath(); ctx.arc(gx, gy, rad, 0, TAU); ctx.stroke();
+    if (r > 0.012) {
+      ctx.strokeStyle = 'rgba(255,238,170,0.72)';
+      ctx.beginPath(); ctx.arc(gx, gy, rad, -Math.PI / 2, -Math.PI / 2 + TAU * r); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(232,242,224,0.42)';
+    ctx.font = '500 10px "Optima","Avenir Next",Helvetica,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(r.toFixed(2), gx, gy + rad + 15);
+  }
+
+  function render(t) {
+    // sky
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // stars
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#d4eaea';
+    const stx = cam.x * 0.12, sty = cam.y * 0.08;
+    for (const s of stars) {
+      const a = s.a * (0.5 + 0.5 * Math.sin(t * s.tw + s.ph));
+      if (a < 0.02) continue;
+      ctx.globalAlpha = a;
+      ctx.fillRect(s.x + stx, s.y + sty, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+
+    // low moon & its halo
+    const mx = cx + cam.x * 0.08, my = horizon - H * 0.055 + cam.y * 0.06;
+    const mr = H * 0.030;
+    let dsz = mr * 26;
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(SPR.haze, mx - dsz / 2, my - dsz / 2, dsz, dsz);
+    dsz = mr * 13.5;
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(SPR.moon, mx - dsz / 2, my - dsz / 2, dsz, dsz);
+
+    // veil of light over the horizon
+    ctx.globalAlpha = 0.5;
+    ctx.drawImage(SPR.haze, cx - W * 0.42 + cam.x * 0.1, horizon - H * 0.08, W * 0.84, H * 0.24);
+    ctx.globalAlpha = 1;
+
+    drawWater(t);
+    drawReflections(t);
+    drawRipples(t);
+    drawMist(t);
+
+    // banks
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(treeLayer, -TREE_MARGIN + cam.x * 0.32, cam.y * 0.20, W + TREE_MARGIN * 2, H);
+
+    drawBoat();
+    drawBranches(t);
+    drawFireflies();
+    drawWaves();
+    drawReeds(t);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(vignette, 0, 0, W, H);
+    const fade = 1 - smooth(t / 1.9);
+    if (fade > 0.001) {
+      ctx.fillStyle = `rgba(1,3,5,${fade})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawGauge(orderR);
+  }
+
+  // ───────────────────────── sound ─────────────────────────
+  const Audio = {
+    ctx: null, master: null, started: false, on: true, next: 0, lastChord: 0, chordIdx: 0,
+    pads: null, chimes: null, chords: null,
+    init() {
+      if (this.started) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.started = true;
+      let ac;
+      try { ac = this.ctx = new AC(); } catch (e) { return; }
+      if (ac.state === 'suspended') ac.resume();
+      const master = this.master = ac.createGain();
+      master.gain.value = 0.0001;
+      master.connect(ac.destination);
+      master.gain.linearRampToValueAtTime(0.5, ac.currentTime + 5);
+
+      // night air: low-passed noise with a slow swell
+      const len = Math.floor(ac.sampleRate * 3);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const dd = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = (b0 + 0.02 * w) / 1.02;
+        b1 = b1 + 0.05 * b0;
+        b2 = b2 + 0.04 * b1;
+        dd[i] = clamp(b2 * 3.0, -1, 1);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 480;
+      lp.Q.value = 0.3;
+      const ng = ac.createGain();
+      ng.gain.value = 0.2;
+      src.connect(lp); lp.connect(ng); ng.connect(master);
+      src.start();
+      const lfo = ac.createOscillator();
+      lfo.frequency.value = 0.07;
+      const lg = ac.createGain();
+      lg.gain.value = 0.06;
+      lfo.connect(lg); lg.connect(ng.gain); lfo.start();
+
+      // pad
+      const NOTES = [73.42, 110.0, 146.83, 174.61, 220.0, 261.63, 329.63];
+      const bus = ac.createGain();
+      bus.gain.value = 0.55;
+      const padLp = ac.createBiquadFilter();
+      padLp.type = 'lowpass';
+      padLp.frequency.value = 1100;
+      padLp.Q.value = 0.2;
+      bus.connect(padLp); padLp.connect(master);
+      this.chords = [[0, 1, 2, 4, 6], [0, 1, 3, 4, 5], [0, 1, 2, 3, 6], [0, 1, 2, 3, 4]];
+      this.pads = NOTES.map((f, i) => {
+        const g = ac.createGain();
+        g.gain.value = 0;
+        g.connect(bus);
+        for (const det of [-5, 6]) {
+          const o = ac.createOscillator();
+          o.type = i < 2 ? 'sine' : 'triangle';
+          o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.002);
+          o.detune.value = det + (Math.random() * 4 - 2);
+          const og = ac.createGain();
+          og.gain.value = 0.5;
+          o.connect(og); og.connect(g);
+          o.start();
+        }
+        return { g, base: 0.055 - i * 0.005 };
+      });
+      this.chimes = ac.createGain();
+      this.chimes.gain.value = 0.85;
+      this.chimes.connect(master);
+      this.setChord(0);
+    },
+    setChord(k) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.pads.forEach((p, i) => {
+        const on = this.chords[k].indexOf(i) >= 0;
+        p.g.gain.setTargetAtTime(on ? p.base : 0, now, 2.6);
+      });
+    },
+    update(t) {
+      if (!this.ctx) return;
+      if (t - this.lastChord > 18) {
+        this.chordIdx = (this.chordIdx + 1) % this.chords.length;
+        this.lastChord = t;
+        this.setChord(this.chordIdx);
+      }
+    },
+    chime(r, density) {
+      if (!this.ctx || !this.on) return;
+      const ac = this.ctx, now = ac.currentTime;
+      const scale = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+      const f = scale[this.next % scale.length];
+      this.next += 1 + ((Math.random() * 2) | 0);
+      const amp = 0.035 + 0.075 * r * clamp(density, 0, 1);
+      const o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = f;
+      const o2 = ac.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2.004;
+      const o3 = ac.createOscillator(); o3.type = 'sine'; o3.frequency.value = f * 3.01;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(amp, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 5.5);
+      const g2 = ac.createGain(); g2.gain.value = 0.22;
+      const g3 = ac.createGain(); g3.gain.value = 0.08;
+      o1.connect(g);
+      o2.connect(g2); g2.connect(g);
+      o3.connect(g3); g3.connect(g);
+      g.connect(this.chimes);
+      o1.start(now); o2.start(now); o3.start(now);
+      o1.stop(now + 6); o2.stop(now + 6); o3.stop(now + 6);
+    },
+    blip() {
+      if (!this.ctx || !this.on) return;
+      const ac = this.ctx, now = ac.currentTime;
+      const o = ac.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(659.25, now);
+      o.frequency.exponentialRampToValueAtTime(440, now + 0.35);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.06, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+      o.connect(g); g.connect(this.chimes);
+      o.start(now); o.stop(now + 1.0);
+    },
+    toggle() {
+      this.on = !this.on;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(this.on ? 0.5 : 0.0001, this.ctx.currentTime, 0.25);
+      }
+      $audio.textContent = this.on ? '音 · on' : '音 · off';
+    }
+  };
+
+  // ───────────────────────── input ─────────────────────────
+  function callPulse(x, y) {
+    waves.push({ x, y, r: 0, speed: Math.min(W, H) * 0.55, maxR: Math.hypot(W, H) * 1.05 });
+    if (y > horizon + 4) {
+      ripples.push({ x, y, t0: time, dur: 2.6, spd: Math.min(W, H) * 0.15 });
+    }
+    Audio.blip();
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', (e) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.px = e.clientX;
+    pointer.py = e.clientY;
+    pointer.active = true;
+    Audio.init();
+    callPulse(e.clientX, e.clientY);
+    $hint.classList.add('fade');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'm' || e.key === 'M') {
+      Audio.init();
+      Audio.toggle();
+    }
+  });
+
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 140);
+  });
+
+  // ───────────────────────── loop ─────────────────────────
+  function frame(now) {
+    requestAnimationFrame(frame);
+    let dt = (now - lastNow) / 1000;
+    lastNow = now;
+    if (dt > 0.05) dt = 0.05;
+    if (dt < 0) dt = 0;
+    time = (now - startedAt) / 1000;
+    update(dt, time);
+    Audio.update(time);
+    render(time);
+  }
+
+  buildSprites();
+  resize();
+  startedAt = performance.now();
+  lastNow = startedAt;
+  setTimeout(() => $title.classList.add('fade'), 10500);
+  setTimeout(() => $hint.classList.add('fade'), 17000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
