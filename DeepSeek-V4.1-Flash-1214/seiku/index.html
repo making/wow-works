@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星鯨 — SEIKU, the star whale</title>
+<meta name="description" content="星の海を泳ぐ、光でできた鯨。動かして導き、長押しで歌わせる。">
+<meta name="theme-color" content="#02050c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23040a1c'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23f2d3a0'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%236ee8ff' stroke-opacity='.55' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sea" aria-label="星の海を泳ぐ鯨。ポインタで導き、長押しで歌わせられます。"></canvas>
+
+<header id="mark" aria-hidden="true">
+  <h1>星鯨</h1>
+  <p><b>SEIKU</b> — THE STAR WHALE</p>
+</header>
+
+<button id="sound" type="button" aria-pressed="false" aria-label="音のオン・オフ">
+  <span class="dot" aria-hidden="true"></span>
+  <span class="ja">音</span>
+  <span class="state">OFF</span>
+</button>
+
+<div id="overture" aria-hidden="true">
+  <span class="rule"></span>
+  <p class="line">星の海を、一頭の鯨が泳ぐ。</p>
+  <p class="sub">A WHALE SWIMS THROUGH A SEA OF STARS</p>
+</div>
+
+<footer id="hint" aria-hidden="true">
+  <span><b>動かす</b>導く</span>
+  <i></i>
+  <span><b>長押し</b>歌わせる</span>
+</footer>
+
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
