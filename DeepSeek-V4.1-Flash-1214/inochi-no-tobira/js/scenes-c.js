@@ -1298,6 +1298,240 @@
   };
 
   B.defScene({
+    id: 'permian-ext',
+    era: 'ペルム紀末の 大量絶滅',
+    time: '約2億5200万年前',
+    title: 'やまが もえ、そらが くろくなった',
+    text: 'だいちの そこから おおきな かざんが つぎつぎと ふんかした。はいが たいようを かくし、うみは あつく、すっぱくなった。おおくの いきものが さよならを いった、いちばん おおきな ぜつめつ。それでも、ちいさな なかまたちが どこかで いきのびていたんだ。',
+    side: 'right',
+    accent: '#ff8a5a',
+    note: 'ビッグファイブ ③ ペルム紀末',
+    draw(ctx) {
+      const W = 1680, H = 1040, rnd = B.rng(2521);
+      // smoke-choked sky
+      ctx.fillStyle = B.vgrad(ctx, 0, 660, [[0, '#120608'], [0.3, '#32100e'], [0.62, '#7a280e'], [0.84, '#d85a20'], [0.95, '#ffb050'], [1, '#ffe0a0']]);
+      ctx.fillRect(0, 0, W, 662);
+      // ash cloud bank
+      for (let i = 0; i < 26; i++) {
+        const cx = rnd() * W, cy = rnd() * 300, rx = 110 + rnd() * 190;
+        B.softBlob(ctx, cx, cy, rx, rx * 0.5, i % 3 ? '#1a0a0c' : '#3a140e', 0.45 + rnd() * 0.2);
+        if (i % 4 === 0) B.softBlob(ctx, cx, cy + rx * 0.35, rx * 0.8, rx * 0.25, '#ff7a3a', 0.14, 'lighter');
+      }
+      const volcano = (cx, baseY, w, topY, seed) => {
+        const r = B.rng(seed);
+        const top = baseY - topY;
+        const pts = [[cx - w, baseY], [cx - w * 0.35, baseY - top * 0.55], [cx - w * 0.14, topY], [cx + w * 0.12, topY], [cx + w * 0.32, baseY - top * 0.52], [cx + w, baseY]];
+        B.fillPath(ctx, pts, B.vgrad(ctx, topY, baseY, [[0, '#1a0a12'], [0.5, '#2a1014'], [1, '#160808']]), { tension: 0.35 });
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,130,60,0.45)';
+        ctx.lineWidth = 3;
+        B.path(ctx, [[cx - w * 0.14, topY], [cx - w * 0.35, topY + top * 0.45], [cx - w, baseY]], false, 0.35);
+        ctx.stroke();
+        B.glow(ctx, cx, topY, w * 0.5, '#ff7a30', 0.5);
+        ctx.restore();
+        for (let k = 0; k < 3; k++) {
+          const side = k % 2 ? 1 : -1;
+          const off = (r() - 0.5) * w * 0.3;
+          const ptsL = [[cx + off, topY + 6], [cx + off + side * w * 0.14, topY + top * 0.38], [cx + off + side * w * 0.3 + (r() - 0.5) * 40, baseY - 6]];
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = 'rgba(255,140,50,0.75)';
+          ctx.lineWidth = 3.4;
+          ctx.lineCap = 'round';
+          B.path(ctx, ptsL, false, 0.7);
+          ctx.stroke();
+          B.glow(ctx, ptsL[1][0], ptsL[1][1], 46, '#ff8a3a', 0.3);
+          ctx.restore();
+        }
+      };
+      volcano(1180, 620, 260, 250, 3);
+      volcano(1480, 620, 320, 180, 9);
+      volcano(1660, 620, 200, 320, 5);
+      volcano(360, 660, 400, 190, 11);
+      // ground plain
+      ctx.fillStyle = B.vgrad(ctx, 650, H, [[0, '#2a1210'], [0.32, '#1a0b0c'], [0.7, '#0e0608'], [1, '#060304']]);
+      ctx.fillRect(0, 654, W, H - 654);
+      // glowing lava cracks on the plain
+      const cracks = [
+        [[30, 792], [110, 774], [176, 796], [260, 776], [330, 800]],
+        [[360, 742], [420, 730], [482, 748], [540, 736]],
+        [[90, 866], [160, 850], [230, 872], [300, 858]],
+        [[560, 818], [626, 806], [688, 824], [750, 810]],
+      ];
+      for (const pts of cracks) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,110,40,0.32)';
+        ctx.lineWidth = 12;
+        B.path(ctx, pts, false, 0.8);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,190,90,0.9)';
+        ctx.lineWidth = 2.6;
+        B.path(ctx, pts, false, 0.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // fleeing sail-backs
+      const sail = (sx, sy, s, flip) => {
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.scale((flip ? -1 : 1) * s, s);
+        ctx.fillStyle = '#0c0508';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 46, 20, 0, 0, TAU);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-30, -12);
+        ctx.quadraticCurveTo(0, -80, 34, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(42, -8);
+        ctx.lineTo(78, -2);
+        ctx.lineTo(76, 12);
+        ctx.lineTo(40, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-42, -4);
+        ctx.quadraticCurveTo(-92, 4, -110, 20);
+        ctx.quadraticCurveTo(-76, 16, -40, 10);
+        ctx.closePath();
+        ctx.fill();
+        for (const lx of [-26, 10]) {
+          ctx.beginPath();
+          ctx.moveTo(lx, 14);
+          ctx.lineTo(lx - 6, 44);
+          ctx.lineTo(lx + 8, 44);
+          ctx.lineTo(lx + 12, 14);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255,130,60,0.7)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-28, -12);
+        ctx.quadraticCurveTo(0, -78, 32, -12);
+        ctx.stroke();
+        ctx.restore();
+      };
+      sail(210, 706, 1.15, false);
+      sail(520, 690, 0.78, false);
+      sail(690, 768, 0.95, false);
+      // charred plants
+      for (const [px, py, s] of [[70, 810, 0.9], [610, 850, 0.7], [760, 700, 0.7]]) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(s, s);
+        ctx.strokeStyle = '#0e0608';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        for (let k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(k * 18, -40, k * 46, -66 + Math.abs(k) * 14);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      B.finish(ctx, { grain: 0.26, vignette: 0.46, seed: 252 });
+    },
+    fx(ctx, t) {
+      ctx.clearRect(0, 0, B.SW, B.SH);
+      // hero eruption column
+      for (let i = 0; i < 16; i++) {
+        const ph = (t * 0.07 + i * 0.083) % 1;
+        const x = 360 + Math.sin(ph * 5 + i * 1.3) * (20 + ph * 90) + ph * 110;
+        const y = 196 - ph * 360 + Math.sin(ph * 7 + i) * 18;
+        const r = 28 + ph * 90;
+        B.softBlob(ctx, x, y, r, r * 0.8, ph < 0.25 ? '#5a2010' : '#1c0c0e', (0.55 - ph * 0.3) * Math.sin(Math.min(1, ph * 5) * Math.PI * 0.5 + 0.2));
+        if (ph < 0.3) B.glow(ctx, x, y, r * 1.2, '#ff7a30', 0.22 * (1 - ph * 3));
+      }
+      // lava bombs from the craters
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 38; i++) {
+        const per = 2.4 + (i % 5) * 0.5;
+        const ph = ((t / per + i * 0.173) % 1);
+        const vx = ((i % 2 ? 1 : -1) * (40 + (i % 7) * 34)) + ((i * 37) % 80 - 40);
+        const vy = 250 + (i % 6) * 52;
+        const x = 360 + vx * ph;
+        const y = 194 - vy * ph + 330 * ph * ph;
+        const a = Math.max(0, 1 - ph * 1.05);
+        if (y > 660) continue;
+        const tx = x - vx * 0.05, ty = y - (-vy + 660 * ph) * 0.05;
+        ctx.strokeStyle = `rgba(255,150,60,${a * 0.7})`;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        B.glow(ctx, x, y, 14 + (i % 3) * 5, '#ff9a4a', a * 0.55);
+        B.dot(ctx, x, y, 2.4 + (i % 2), '#fff0c0', a);
+      }
+      for (let i = 0; i < 16; i++) {
+        const per = 2.8 + (i % 4) * 0.45;
+        const ph = ((t / per + i * 0.231) % 1);
+        const vx = (i % 2 ? 1 : -1) * (30 + (i % 5) * 28);
+        const vy = 190 + (i % 4) * 44;
+        const x = 1480 + vx * ph;
+        const y = 174 - vy * ph + 280 * ph * ph;
+        const a = Math.max(0, 1 - ph * 1.05);
+        B.glow(ctx, x, y, 12, '#ff8a3a', a * 0.5);
+        B.dot(ctx, x, y, 2.2, '#ffe6b0', a);
+      }
+      ctx.restore();
+      // embers rising
+      for (let i = 0; i < 80; i++) {
+        const ph = ((t * (0.05 + (i % 5) * 0.02) + i * 0.127) % 1);
+        const x = ((i * 211 + Math.sin(ph * 9 + i) * 50 + ph * 60) % B.SW + B.SW) % B.SW;
+        const y = 690 - ph * 640;
+        const a = Math.sin(ph * Math.PI) * (0.35 + 0.35 * Math.sin(t * 3 + i));
+        B.glow(ctx, x, y, 8 + (i % 3) * 4, '#ff8a3a', a * 0.6);
+        B.dot(ctx, x, y, 1.2 + (i % 2) * 0.7, '#ffe0a0', a);
+      }
+      // ash flakes drifting
+      for (let i = 0; i < 60; i++) {
+        const x = ((i * 167 + t * (16 + (i % 3) * 8)) % (B.SW + 80)) - 40;
+        const y = ((i * 101 + t * (26 + (i % 4) * 10)) % (B.SH + 40)) - 20;
+        B.dot(ctx, x, y, 1.2 + (i % 3) * 0.7, i % 4 ? '#3a2622' : '#ffb070', 0.3 + 0.2 * Math.sin(t + i));
+      }
+      // ground fissure pulse
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = 0.55 + 0.45 * Math.sin(t * 2.1);
+      for (const [gx, gy] of [[200, 786], [450, 740], [660, 814], [180, 862]]) B.glow(ctx, gx, gy, 90, '#ff6a2a', 0.16 + pulse * 0.14);
+      ctx.restore();
+      // heat haze over the plain
+      B.softBlob(ctx, 420 + Math.sin(t * 0.4) * 40, 660, 420, 26, '#ff9a4a', 0.12 + 0.05 * Math.sin(t * 1.3), 'lighter');
+      // distant lightning in the ash cloud
+      const bolt = (t0, x0, y0, x1, y1, seed) => {
+        const f = ((t % t0) + t0) % t0;
+        if (f > 0.2) return;
+        const a = Math.sin((f / 0.2) * Math.PI);
+        const r = B.rng(seed);
+        const pts = [];
+        for (let i = 0; i <= 7; i++) {
+          const u = i / 7;
+          pts.push([B.lerp(x0, x1, u) + (r() - 0.5) * 34, B.lerp(y0, y1, u) + (r() - 0.5) * 12]);
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        B.glow(ctx, (x0 + x1) / 2, (y0 + y1) / 2, 180, '#ffd0a0', a * 0.35);
+        ctx.strokeStyle = `rgba(255,240,220,${a * 0.9})`;
+        ctx.lineWidth = 2.6;
+        B.path(ctx, pts, false, 0.1);
+        ctx.stroke();
+        ctx.restore();
+      };
+      bolt(5.5, 940, 110, 1060, 300, 4);
+      bolt(7.8, 1400, 80, 1310, 250, 9);
+    },
+  });
+
+  B.defScene({
     id: 'triassic',
     era: '三畳紀',
     time: '2億5200万〜2億100万年前',
@@ -1958,6 +2192,204 @@
       }
     }
   }
+
+  B.defScene({
+    id: 'triassic-ext',
+    era: '三畳紀末の 大量絶滅',
+    time: '約2億100万年前',
+    title: 'だいちが さけて、あさが くる',
+    text: 'だいちが ぱっくり さけて、おおきな かざんが ふんかした。くびの ながい はちゅうるいや、うみの おおきな なかまたちが すがたを けした。でも、ちいさな ふたあしの きょうりゅうたちは いきのこり、やがて せかいの あるじに なっていくんだ。',
+    side: 'left',
+    accent: '#ffb07a',
+    note: 'ビッグファイブ ④ 三畳紀末',
+    draw(ctx) {
+      const W = 1680, H = 1040, rnd = B.rng(2011);
+      // volcanic twilight sky
+      ctx.fillStyle = B.vgrad(ctx, 0, 650, [[0, '#100a2a'], [0.34, '#321440'], [0.62, '#7a2638'], [0.82, '#d86a3e'], [0.94, '#ffb060'], [1, '#ffe2a8']]);
+      ctx.fillRect(0, 0, W, 652);
+      B.stars(ctx, rnd, 0, 0, W, 180, 70, { maxR: 1.2, alpha: 0.5 });
+      // pale ringed sun behind ash
+      B.glow(ctx, 1280, 190, 260, '#ffb070', 0.3);
+      ctx.strokeStyle = 'rgba(255,200,140,0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(1280, 190, 52, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,190,120,0.35)';
+      ctx.beginPath();
+      ctx.arc(1280, 190, 42, 0, TAU);
+      ctx.fill();
+      // ash cloud bank
+      for (let i = 0; i < 18; i++) {
+        const cx = rnd() * W, cy = 60 + rnd() * 230, rx = 120 + rnd() * 200;
+        B.softBlob(ctx, cx, cy, rx, rx * 0.42, i % 3 ? '#1a0c1e' : '#3a1420', 0.36 + rnd() * 0.18);
+        if (i % 4 === 0) B.softBlob(ctx, cx, cy + rx * 0.25, rx * 0.7, rx * 0.2, '#ff8a4a', 0.13, 'lighter');
+      }
+      // far ridge with volcanoes
+      B.ridge(ctx, { base: 652, amp: 90, freq: 0.0025, seed: 41, depth: 120, stops: [[0, '#2a1226'], [0.5, '#1a0c1a'], [1, '#0e0610']], rim: 'rgba(255,130,70,0.35)', rimW: 2.4 });
+      const cone = (cx, baseY, w, topY) => {
+        const top = baseY - topY;
+        const pts = [[cx - w, baseY], [cx - w * 0.32, baseY - top * 0.55], [cx - w * 0.12, topY], [cx + w * 0.14, topY], [cx + w * 0.34, baseY - top * 0.5], [cx + w, baseY]];
+        B.fillPath(ctx, pts, B.vgrad(ctx, topY, baseY, [[0, '#1c0a18'], [0.55, '#2e1220'], [1, '#140810']]), { tension: 0.3 });
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        B.glow(ctx, cx, topY, w * 0.55, '#ff7a36', 0.55);
+        ctx.strokeStyle = 'rgba(255,140,70,0.55)';
+        ctx.lineWidth = 3;
+        B.path(ctx, [[cx - w * 0.12, topY], [cx - w * 0.32, topY + top * 0.45], [cx - w, baseY]], false, 0.3);
+        ctx.stroke();
+        ctx.restore();
+        for (let k = 0; k < 2; k++) {
+          const sd = k ? 1 : -1;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = 'rgba(255,150,60,0.8)';
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          B.path(ctx, [[cx + sd * 10, topY + 6], [cx + sd * w * 0.22, topY + top * 0.45], [cx + sd * w * 0.4, baseY - 4]], false, 0.6);
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+      cone(900, 650, 210, 340);
+      cone(1140, 650, 260, 250);
+      cone(1400, 650, 300, 200);
+      cone(1630, 650, 220, 330);
+      // glowing rift splitting the horizon
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const riftPts = [[680, 656], [820, 670], [960, 660], [1100, 682], [1240, 668], [1400, 684], [1560, 672], [1700, 684]];
+      B.glow(ctx, 1150, 668, 420, '#ff6a2a', 0.4);
+      ctx.strokeStyle = 'rgba(255,190,90,0.85)';
+      ctx.lineWidth = 4;
+      B.path(ctx, riftPts, false, 0.7);
+      ctx.stroke();
+      ctx.restore();
+      // ground
+      ctx.fillStyle = B.vgrad(ctx, 650, H, [[0, '#241018'], [0.35, '#160a12'], [0.75, '#0c060c'], [1, '#050308']]);
+      ctx.fillRect(0, 656, W, H - 656);
+      B.ridge(ctx, { base: 760, amp: 40, freq: 0.004, seed: 63, depth: 300, stops: [[0, '#2a1220'], [0.45, '#180c16'], [1, '#08040a']], rim: 'rgba(255,130,70,0.3)', rimW: 2.2 });
+      for (const pts of [
+        [[860, 812], [940, 796], [1010, 818], [1090, 800]],
+        [[1180, 842], [1260, 828], [1350, 848], [1440, 832]],
+        [[960, 892], [1050, 878], [1130, 898], [1230, 884]],
+      ]) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,100,40,0.3)';
+        ctx.lineWidth = 10;
+        B.path(ctx, pts, false, 0.8);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,180,90,0.88)';
+        ctx.lineWidth = 2.4;
+        B.path(ctx, pts, false, 0.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // running small dinosaurs
+      const pal = { glow: '#ffb060', top: '#3a1a22', mid: '#2a1018', belly: '#ffb87a', dark: '#12070c', stripe: 'rgba(255,140,70,0.35)', mid2: '#241018' };
+      C.raptor(ctx, 1010, 728, 0.78, pal, 0.4, true);
+      C.raptor(ctx, 1210, 742, 1.02, pal, 1.5, true);
+      C.raptor(ctx, 1410, 700, 0.66, pal, 0.9, true);
+      // cycad silhouettes
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      C.cycad(ctx, 1610, 790, 1.2, { trunkA: '#1c0c18', trunkB: '#0e0610', leafA: '#2a1018', leafB: 'rgba(255,140,70,0.45)' }, 4, true);
+      C.cycad(ctx, 840, 760, 0.8, { trunkA: '#1c0c18', trunkB: '#0e0610', leafA: '#2a1018', leafB: 'rgba(255,140,70,0.45)' }, 7, false);
+      ctx.restore();
+      B.ridge(ctx, { base: 902, amp: 54, freq: 0.004, seed: 77, depth: 180, stops: [[0, '#160a14'], [0.5, '#0c060c'], [1, '#050308']], rim: 'rgba(255,120,60,0.22)', rimW: 2 });
+      B.finish(ctx, { grain: 0.26, vignette: 0.46, seed: 201 });
+    },
+    fx(ctx, t) {
+      ctx.clearRect(0, 0, B.SW, B.SH);
+      // smoke plumes from the rift volcanoes
+      for (const [cx, cy, per, seed] of [[900, 344, 0.07, 1], [1140, 254, 0.06, 2], [1400, 204, 0.065, 3], [1630, 334, 0.075, 4]]) {
+        for (let i = 0; i < 8; i++) {
+          const ph = (t * per + i * 0.125 + seed * 0.1) % 1;
+          const x = cx + Math.sin(ph * 5 + seed + i) * (14 + ph * 70) + ph * 90;
+          const y = cy - ph * 280;
+          const r = 20 + ph * 70;
+          B.softBlob(ctx, x, y, r, r * 0.8, ph < 0.25 ? '#4a1a1c' : '#1c0c1a', 0.42 * Math.sin(Math.min(1, ph * 1.1) * Math.PI));
+          if (ph < 0.22) B.glow(ctx, x, y, r * 1.2, '#ff7a36', 0.2 * (1 - ph * 4));
+        }
+      }
+      // lava fountains along the rift
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const vents = [[900, 342], [1140, 252], [1400, 202], [1630, 332]];
+      for (let v = 0; v < vents.length; v++) {
+        const cx = vents[v][0], cy = vents[v][1];
+        B.glow(ctx, cx, cy, 120 + Math.sin(t * 3 + v) * 18, '#ff7a30', 0.3);
+        for (let i = 0; i < 14; i++) {
+          const per = 1.6 + (i % 4) * 0.35;
+          const ph = ((t / per + i * 0.193 + v * 0.31) % 1);
+          const vx = (i % 2 ? 1 : -1) * (20 + (i % 5) * 24);
+          const vy = 150 + (i % 4) * 44;
+          const x = cx + vx * ph;
+          const y = cy - vy * ph + 220 * ph * ph;
+          const a = Math.max(0, 1 - ph);
+          if (y > 660) continue;
+          ctx.strokeStyle = `rgba(255,150,60,${a * 0.6})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - vx * 0.06, y - (-vy + 440 * ph) * 0.06);
+          ctx.stroke();
+          B.glow(ctx, x, y, 11, '#ff9a4a', a * 0.5);
+          B.dot(ctx, x, y, 2, '#fff0c0', a);
+        }
+      }
+      ctx.restore();
+      // pulsing rift glow at the horizon
+      const rp = 0.6 + 0.4 * Math.sin(t * 1.8);
+      B.softBlob(ctx, 1180, 668, 460, 46, '#ff6a2a', 0.16 + rp * 0.12, 'lighter');
+      // embers
+      for (let i = 0; i < 64; i++) {
+        const ph = ((t * (0.05 + (i % 5) * 0.018) + i * 0.137) % 1);
+        const x = ((i * 197 + Math.sin(ph * 8 + i) * 44) % B.SW + B.SW) % B.SW;
+        const y = 820 - ph * 720;
+        const a = Math.sin(ph * Math.PI) * (0.3 + 0.3 * Math.sin(t * 2.6 + i));
+        B.glow(ctx, x, y, 7 + (i % 3) * 4, '#ff8a3a', a * 0.55);
+        B.dot(ctx, x, y, 1.2 + (i % 2) * 0.6, '#ffe0a0', a);
+      }
+      // ash falling
+      for (let i = 0; i < 54; i++) {
+        const x = ((i * 151 + Math.sin(t * 0.4 + i) * 30 + t * 12) % (B.SW + 80)) - 40;
+        const y = ((i * 89 + t * (22 + (i % 4) * 9)) % (B.SH + 40)) - 20;
+        B.dot(ctx, x, y, 1 + (i % 3) * 0.7, i % 5 ? '#2a1a22' : '#ffb070', 0.3 + 0.2 * Math.sin(t + i));
+      }
+      // ground fissure pulse
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const gp = 0.5 + 0.5 * Math.sin(t * 2.2 + 1);
+      for (const [gx, gy] of [[980, 806], [1300, 838], [1080, 884]]) B.glow(ctx, gx, gy, 90, '#ff6a2a', 0.12 + gp * 0.13);
+      ctx.restore();
+      // lightning
+      const bolt = (t0, x0, y0, x1, y1, seed) => {
+        const f = ((t % t0) + t0) % t0;
+        if (f > 0.18) return;
+        const a = Math.sin((f / 0.18) * Math.PI);
+        const r = B.rng(seed);
+        const pts = [];
+        for (let i = 0; i <= 7; i++) {
+          const u = i / 7;
+          pts.push([B.lerp(x0, x1, u) + (r() - 0.5) * 32, B.lerp(y0, y1, u) + (r() - 0.5) * 12]);
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        B.glow(ctx, (x0 + x1) / 2, (y0 + y1) / 2, 170, '#ffd0a0', a * 0.3);
+        ctx.strokeStyle = `rgba(255,244,228,${a * 0.9})`;
+        ctx.lineWidth = 2.4;
+        B.path(ctx, pts, false, 0.1);
+        ctx.stroke();
+        ctx.restore();
+      };
+      bolt(4.7, 1080, 90, 1210, 280, 3);
+      bolt(7.3, 1520, 70, 1430, 240, 8);
+      // first glow of a new dawn on the left horizon
+      B.softBlob(ctx, 140, 600, 260, 60, '#ffe0a0', 0.12 + 0.05 * Math.sin(t * 0.8), 'lighter');
+    },
+  });
 
   B.defScene({
     id: 'jurassic',

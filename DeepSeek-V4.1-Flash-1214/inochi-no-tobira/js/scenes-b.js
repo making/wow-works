@@ -1497,6 +1497,160 @@
   }
 
   B.defScene({
+    id: 'ordovician-ext',
+    era: 'オルドビス紀末の 大量絶滅',
+    time: '約4億4400万年前',
+    title: 'こおりに とざされた うみ',
+    text: 'うみが ぐっと つめたくなり、こおりが ひろがっていった。ウミユリも 直角石も、たくさんの いきものが こおりの なかに しずかに ねむった。でも、うみの どこかで いきのこった ちいさな いのちが、つぎの はるを まっていたんだよ。',
+    side: 'right',
+    accent: '#9fe6ff',
+    note: 'ビッグファイブ ① オルドビス紀末',
+    draw(ctx) {
+      const W = 1680, H = 1040, rnd = B.rng(4440);
+      // cold polar sky
+      ctx.fillStyle = B.vgrad(ctx, 0, 604, [[0, '#030a24'], [0.3, '#0b2250'], [0.6, '#24508a'], [0.82, '#86b8e0'], [0.94, '#cfeaff'], [1, '#eef8ff']]);
+      ctx.fillRect(0, 0, W, 604);
+      B.stars(ctx, rnd, 0, 0, W, 360, 190, { maxR: 1.6, alpha: 0.85, sparkle: 0.05 });
+      B.aurora(ctx, { x0: -80, x1: 1000, y: 90, amp: 36, f: 0.006, ph: 0.4, width: 128, colA: '#9fe8ff', colB: '#b8a0ff', alpha: 0.5, rays: 30, step: 10 });
+      B.aurora(ctx, { x0: 560, x1: 1760, y: 120, amp: 40, f: 0.005, ph: 2.6, width: 140, colA: '#a8f0ff', colB: '#8a90ff', alpha: 0.42, rays: 34, step: 10 });
+      // pale low sun
+      B.glow(ctx, 300, 250, 230, '#dff4ff', 0.4);
+      ctx.fillStyle = B.rgrad(ctx, 290, 240, 2, 300, 250, 54, [[0, '#ffffff'], [0.66, '#e8f8ff'], [1, '#a8d0f0']]);
+      ctx.beginPath();
+      ctx.arc(300, 250, 54, 0, TAU);
+      ctx.fill();
+      // distant icy ranges
+      B.ridge(ctx, { base: 606, amp: 150, freq: 0.003, seed: 17, depth: 120, stops: [[0, '#cfe8fa'], [0.45, '#8fb8e0'], [1, '#3a5e94']], rim: 'rgba(240,252,255,0.7)', rimW: 2.4 });
+      // great glacier wall
+      const glacier = [[420, 606], [500, 500], [560, 540], [640, 400], [720, 474], [806, 318], [886, 420], [972, 252], [1066, 372], [1150, 280], [1246, 396], [1338, 210], [1432, 338], [1522, 240], [1624, 350], [1700, 290], [1700, 612]];
+      B.fillPath(ctx, glacier, B.vgrad(ctx, 210, 610, [[0, '#ffffff'], [0.3, '#d4eefa'], [0.68, '#8ab6e0'], [1, '#2f5a94']]), { stroke: 'rgba(236,250,255,0.9)', lw: 3, tension: 0.25 });
+      // crevasses and facets
+      const cracks = [[806, 318, 846, 560], [972, 252, 1010, 590], [1066, 372, 1082, 600], [1150, 280, 1168, 590], [1338, 210, 1372, 570], [1432, 338, 1470, 580], [1522, 240, 1548, 560], [640, 400, 660, 590], [886, 420, 900, 590]];
+      for (const [x1, y1, x2, y2] of cracks) {
+        const g = ctx.createLinearGradient(x1, y1, x2, y2);
+        g.addColorStop(0, 'rgba(120,170,220,0.5)');
+        g.addColorStop(1, 'rgba(60,100,160,0.08)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      // cold horizon glow
+      B.glow(ctx, 330, 600, 460, '#cfeaff', 0.4, 'screen');
+      // frozen sea
+      ctx.fillStyle = B.vgrad(ctx, 600, H, [[0, '#204a78'], [0.22, '#143460'], [0.55, '#0a2046'], [1, '#040e24']]);
+      ctx.fillRect(0, 600, W, H - 600);
+      for (let i = 0; i < 26; i++) {
+        const x = rnd() * W, y = 612 + rnd() * 240, w = 30 + rnd() * 120;
+        ctx.strokeStyle = `rgba(210,238,255,${0.08 + rnd() * 0.2})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w, y);
+        ctx.stroke();
+      }
+      // floating ice floes
+      for (let i = 0; i < 12; i++) {
+        const fx = 60 + i * 138 + (rnd() - 0.5) * 40;
+        const fy = 640 + rnd() * 150;
+        const fw = 46 + rnd() * 80, fh = 10 + rnd() * 12;
+        const pts = [[fx - fw, fy + fh * 0.4], [fx - fw * 0.55, fy - fh * 0.5], [fx + fw * 0.2, fy - fh * 0.8], [fx + fw, fy - fh * 0.1], [fx + fw * 0.62, fy + fh * 0.7], [fx - fw * 0.3, fy + fh]];
+        B.fillPath(ctx, pts, B.vgrad(ctx, fy - fh, fy + fh, [[0, 'rgba(226,244,255,0.82)'], [0.5, 'rgba(150,196,236,0.65)'], [1, 'rgba(40,78,128,0.6)']]), { stroke: 'rgba(232,248,255,0.8)', lw: 2, tension: 0.3 });
+      }
+      // frozen creatures beneath the ice
+      ctx.save();
+      ctx.globalAlpha = 0.6;
+      C.crinoid(ctx, 230, 900, 340, 22, { glow: '#bfeaff', stalkA: '#cfeaff', stalkB: '#7aa8d0', armA: '#e8f8ff', armB: '#a8d0f0', pin: '#ffffff', tip: '#ffffff' }, 7, 0.72, true);
+      C.crinoid(ctx, 96, 910, 240, -14, { glow: '#bfeaff', stalkA: '#cfeaff', stalkB: '#7aa8d0', armA: '#e8f8ff', armB: '#a8d0f0', pin: '#ffffff', tip: '#ffffff' }, 9, 0.55, false);
+      C.orthocone(ctx, 590, 742, 300, -0.52, 58, { glow: '#a8e0ff', tentA: '#bfe6ff', tentB: '#8ab8e0', headA: '#e0f4ff', headB: '#9ac4e4', headC: '#5a82b0', shell: ['#f2fbff', '#c8e4fa', '#9ac0e6', '#6f98cc', '#e8f4ff', '#a8c8e8'] }, 0.62);
+      C.trilobite(ctx, 420, 902, 1.2, 0.3, { glow: '#bfeaff', hi: '#eefaff', mid: '#9ac4e4', dark: '#2a466c', rim: '#ffffff' }, false);
+      ctx.restore();
+      // foreground ice shelf
+      B.ridge(ctx, { base: 944, amp: 44, freq: 0.004, seed: 33, depth: 170, stops: [[0, '#dff2ff'], [0.35, '#9cc4ea'], [1, '#35588c']], rim: 'rgba(255,255,255,0.92)', rimW: 3, shadow: 'rgba(0,10,36,0.4)', shadowBlur: 22, shadowY: -8 });
+      // glowing cracks in the ice
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [pts, a] of [
+        [[[60, 724], [140, 712], [206, 730], [282, 716]], 0.3],
+        [[[300, 766], [380, 756], [452, 772], [540, 760]], 0.25],
+        [[[620, 716], [700, 704], [768, 720]], 0.22],
+      ]) {
+        ctx.strokeStyle = `rgba(170,232,255,${a})`;
+        ctx.lineWidth = 2.4;
+        B.path(ctx, pts, false, 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+      B.finish(ctx, { grain: 0.24, vignette: 0.44, seed: 443 });
+    },
+    fx(ctx, t) {
+      ctx.clearRect(0, 0, B.SW, B.SH);
+      // pale sun halo breathing
+      B.glow(ctx, 300, 250, 250 + Math.sin(t * 0.7) * 26, '#dff4ff', 0.12);
+      // aurora shimmer ribbons
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 2; k++) {
+        ctx.beginPath();
+        for (let x = 0; x <= B.SW; x += 30) {
+          const y = 150 + k * 90 + Math.sin(x * 0.005 + t * 0.25 + k * 2) * 34 + Math.sin(x * 0.013 - t * 0.4 + k) * 12;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(170,236,255,${0.08 + 0.05 * Math.sin(t * 0.6 + k)})`;
+        ctx.lineWidth = 18;
+        ctx.stroke();
+      }
+      ctx.restore();
+      // drifting snowstorm
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 90; i++) {
+        const sp = 70 + (i % 5) * 22;
+        const x = ((i * 173 + t * sp * 0.55) % (B.SW + 120)) - 60;
+        const y = ((i * 97 + t * sp) % (B.SH + 40)) - 20;
+        const a = 0.18 + (i % 4) * 0.1;
+        ctx.strokeStyle = `rgba(232,246,255,${a})`;
+        ctx.lineWidth = 1.2 + (i % 3) * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 14 - (i % 4) * 4, y - 6 - (i % 3) * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 46; i++) {
+        const x = ((i * 211 + Math.sin(t * 0.4 + i) * 40 + t * 18) % (B.SW + 60) + B.SW + 60) % (B.SW + 60) - 30;
+        const y = ((i * 137 + t * (22 + (i % 4) * 10)) % B.SH);
+        B.dot(ctx, x, y, 1 + (i % 3) * 0.8, '#ffffff', 0.35 + 0.25 * Math.sin(t * 1.4 + i));
+      }
+      ctx.restore();
+      // frost glints along the ice
+      for (let i = 0; i < 26; i++) {
+        const tw = Math.pow(0.5 + 0.5 * Math.sin(t * 1.3 + i * 1.9), 3);
+        const x = (i * 67 + 40) % B.SW;
+        const y = 620 + ((i * 53) % 360);
+        if (tw > 0.25) B.sparkle(ctx, x, y, 3 + tw * 5, '#eaf8ff', tw * 0.8, i);
+      }
+      // sleeping sparks rising from the frozen creatures
+      for (let i = 0; i < 24; i++) {
+        const ph = (t * 0.08 + i * 0.137) % 1;
+        const x = 90 + ((i * 91) % 660) + Math.sin(ph * 6 + i) * 14;
+        const y = 840 - ph * 300;
+        const a = Math.sin(ph * Math.PI) * 0.5;
+        B.glow(ctx, x, y, 10 + (i % 3) * 4, '#9fe6ff', a * 0.5);
+        B.dot(ctx, x, y, 1.4 + (i % 2) * 0.6, '#eaf8ff', a);
+      }
+      // curling cold mist over the ice
+      for (let k = 0; k < 4; k++) {
+        const mx = ((t * (18 + k * 7) + k * 430) % (B.SW + 300)) - 150;
+        B.softBlob(ctx, mx, 790 + k * 40, 200, 34, '#cfeaff', 0.12, 'lighter');
+      }
+      B.shootingStar(ctx, t, 9.5, 0.2, [560, 40], [300, 150], 150, '#e8f8ff', 0.8);
+      B.shootingStar(ctx, t, 12.5, 0.7, [1240, 30], [980, 140], 130, '#cfe8ff', 0.7);
+    },
+  });
+
+  B.defScene({
     id: 'silurian',
     era: 'シルル紀',
     time: '4億4400万〜4億1900万年前',
@@ -2506,6 +2660,179 @@
       // Droplet glints
       const p = 0.5 + 0.5 * Math.sin(t * 1.7);
       B.sparkle(ctx, 1420, 600, 4 + p * 4, '#f4ffd8', 0.35 + p * 0.5);
+    },
+  });
+
+
+  B.defScene({
+    id: 'devonian-ext',
+    era: 'デボン紀末の 大量絶滅',
+    time: '約3億7200万年前',
+    title: 'しずんでいく さんごの うみ',
+    text: 'ちきゅうの きこうが かわり、さんその すくない みずが うみに ひろがっていった。さんそが ないと、いきものが いきを することが できない。さんごの いえは いろを うしない、よろいを きた さかなたちも すがたを けしていく。でも、いきのこった ちいさな いきものたちが、つぎの じだいを しずかに まっていたよ。',
+    side: 'left',
+    accent: '#b48aff',
+    note: 'ビッグファイブ ② デボン紀末',
+    draw(ctx) {
+      const W = 1680, H = 1040, WL = 330, rnd = B.rng(3720);
+      // dusk sky
+      ctx.fillStyle = B.vgrad(ctx, 0, WL, [[0, '#100a2c'], [0.4, '#34164e'], [0.75, '#7a2e5e'], [0.92, '#c4606a'], [1, '#e8947a']]);
+      ctx.fillRect(0, 0, W, WL);
+      B.stars(ctx, rnd, 0, 0, W, 170, 90, { maxR: 1.3, alpha: 0.55, sparkle: 0.03 });
+      // low dying sun on right
+      B.glow(ctx, 1300, 290, 320, '#ff9a8a', 0.4);
+      ctx.fillStyle = B.rgrad(ctx, 1290, 280, 2, 1300, 290, 56, [[0, '#fff2d8'], [0.6, '#ffb490'], [1, '#d8606a']]);
+      ctx.beginPath();
+      ctx.arc(1300, 290, 56, 0, TAU);
+      ctx.fill();
+      // sea
+      ctx.fillStyle = B.vgrad(ctx, WL, H, [[0, '#3a2e76'], [0.22, '#22205e'], [0.55, '#12123e'], [1, '#04061a']]);
+      ctx.fillRect(0, WL, W, H - WL);
+      for (let i = 0; i < 44; i++) {
+        const x = rnd() * W, w = 26 + rnd() * 110, y = WL + 4 + rnd() * 16;
+        ctx.strokeStyle = `rgba(255,180,170,${0.1 + rnd() * 0.22})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w, y);
+        ctx.stroke();
+      }
+      B.rays(ctx, 1300, WL - 80, 620, 6, 0.55, '#ffb8c8', 0.12, 0.045);
+      B.glow(ctx, 1200, 980, 520, '#2a6a5a', 0.18, 'screen');
+      // far seabed
+      B.ridge(ctx, { base: 840, amp: 74, freq: 0.003, seed: 71, depth: 220, stops: [[0, '#3a346e'], [0.4, '#211c4a'], [1, '#08081e']], rim: 'rgba(190,160,255,0.25)', rimW: 2 });
+      // bleached dead coral reef
+      const deadCoral = (x, y, h, seed) => {
+        const r = B.rng(seed);
+        ctx.save();
+        B.glow(ctx, x, y - h * 0.55, h * 0.9, '#b8a0e8', 0.16);
+        const branch = (bx, by, ang, len, w, depth) => {
+          const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
+          ctx.strokeStyle = depth > 1 ? 'rgba(226,218,244,0.72)' : 'rgba(250,246,255,0.85)';
+          ctx.lineWidth = w;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.quadraticCurveTo(bx + Math.cos(ang + 0.2) * len * 0.5, by + Math.sin(ang + 0.2) * len * 0.5, ex, ey);
+          ctx.stroke();
+          if (depth > 0) {
+            const n = 2 + (r() < 0.3 ? 1 : 0);
+            for (let k = 0; k < n; k++) branch(ex, ey, ang + (r() - 0.5) * 1.1, len * (0.62 + r() * 0.16), Math.max(2.2, w * 0.66), depth - 1);
+          }
+        };
+        branch(x, y, -Math.PI / 2 + (r() - 0.5) * 0.3, h * 0.42, Math.max(5, h * 0.07), 3);
+        if (h > 150) branch(x - h * 0.05, y, -Math.PI / 2 - 0.5, h * 0.3, Math.max(4, h * 0.055), 2);
+        if (h > 190) branch(x + h * 0.05, y, -Math.PI / 2 + 0.5, h * 0.3, Math.max(4, h * 0.055), 2);
+        ctx.restore();
+      };
+      deadCoral(1120, 856, 250, 12);
+      deadCoral(1300, 868, 180, 23);
+      deadCoral(1460, 850, 290, 31);
+      deadCoral(1600, 876, 190, 47);
+      deadCoral(900, 872, 140, 53);
+      deadCoral(760, 880, 110, 67);
+      B.ridge(ctx, { base: 900, amp: 46, freq: 0.006, seed: 19, depth: 160, stops: [[0, '#2a265a'], [0.45, '#18153a'], [1, '#070618']], rim: 'rgba(200,170,240,0.3)', rimW: 2 });
+      // dead armored fish sinking in the haze
+      ctx.save();
+      ctx.translate(1040, 520);
+      ctx.rotate(-0.35);
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = '#0c0a24';
+      ctx.beginPath();
+      ctx.moveTo(-150, 0);
+      ctx.quadraticCurveTo(-70, -60, 60, -42);
+      ctx.quadraticCurveTo(110, -30, 140, 0);
+      ctx.quadraticCurveTo(110, 30, 60, 42);
+      ctx.quadraticCurveTo(-70, 60, -150, 0);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(130, 0);
+      ctx.lineTo(210, -46);
+      ctx.lineTo(196, 0);
+      ctx.lineTo(210, 46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // foreground rubble
+      B.ridge(ctx, { base: 948, amp: 40, freq: 0.005, seed: 83, depth: 140, stops: [[0, '#211e48'], [0.5, '#12102c'], [1, '#050412']], rim: 'rgba(170,150,220,0.22)', rimW: 2 });
+      B.finish(ctx, { grain: 0.24, vignette: 0.46, seed: 372 });
+    },
+    fx(ctx, t) {
+      ctx.clearRect(0, 0, B.SW, B.SH);
+      // oxygen-poor dark water creeping upward over the reef
+      const tideTop = 690 + Math.sin(t * 0.3) * 24;
+      ctx.save();
+      const tideG = ctx.createLinearGradient(0, tideTop - 80, 0, B.SH);
+      tideG.addColorStop(0, 'rgba(8,10,30,0)');
+      tideG.addColorStop(0.22, 'rgba(8,10,30,0.5)');
+      tideG.addColorStop(0.62, 'rgba(6,22,24,0.66)');
+      tideG.addColorStop(1, 'rgba(2,6,12,0.86)');
+      ctx.fillStyle = tideG;
+      ctx.beginPath();
+      ctx.moveTo(0, B.SH);
+      for (let x = 0; x <= B.SW; x += 40) {
+        ctx.lineTo(x, tideTop + Math.sin(x * 0.006 + t * 0.5) * 18 + Math.sin(x * 0.015 - t * 0.7) * 8);
+      }
+      ctx.lineTo(B.SW, B.SH);
+      ctx.closePath();
+      ctx.fill();
+      // sickly shimmer at the anoxic boundary
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(90,200,170,${0.14 + 0.06 * Math.sin(t * 0.8)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let x = 0; x <= B.SW; x += 40) {
+        const y = tideTop + Math.sin(x * 0.006 + t * 0.5) * 18 + Math.sin(x * 0.015 - t * 0.7) * 8;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+      for (let k = 0; k < 5; k++) {
+        const bx = ((k * 360 + Math.sin(t * 0.18 + k) * 80) % (B.SW + 300)) - 150;
+        const by = 990 - k * 24 + Math.sin(t * 0.3 + k * 1.7) * 20;
+        B.softBlob(ctx, bx, by, 300, 100, '#06041a', 0.36 + 0.08 * Math.sin(t * 0.4 + k));
+        B.softBlob(ctx, bx + 80, by - 30, 180, 60, '#2a8a7a', 0.1 + 0.05 * Math.sin(t * 0.6 + k * 2), 'lighter');
+      }
+      // bubbles rising
+      for (let i = 0; i < 46; i++) {
+        const sp = 26 + (i % 5) * 14;
+        const x = 700 + ((i * 61) % 940) + Math.sin(t * 0.8 + i * 1.7) * 12;
+        const y = ((i * 113 - t * sp) % (B.SH - 340) + (B.SH - 340)) % (B.SH - 340) + 340;
+        const r = 1.6 + (i % 4) * 1.1;
+        const a = 0.18 + 0.22 * Math.sin(t * 1.2 + i);
+        ctx.strokeStyle = `rgba(200,230,255,${a})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.stroke();
+      }
+      // drifting marine snow
+      for (let i = 0; i < 60; i++) {
+        const x = ((i * 149 + Math.sin(t * 0.3 + i) * 30) % B.SW + B.SW) % B.SW;
+        const y = ((i * 83 + t * (10 + (i % 4) * 5)) % (B.SH - 330)) + 330;
+        B.dot(ctx, x, y, 0.8 + (i % 3) * 0.6, i % 4 ? '#cfd8ff' : '#9affe0', 0.18 + 0.2 * Math.sin(t * 1.1 + i));
+      }
+      // sinking silhouettes
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 0.045 + i * 0.37) % 1;
+        const x = 980 + i * 220 - ph * 160;
+        const y = 420 + ph * 420;
+        const a = Math.sin(ph * Math.PI) * 0.42;
+        B.silFish(ctx, x, y, 1.5 - i * 0.3, 0.55 + Math.sin(t * 0.4 + i) * 0.08, '#08061e', a, t * 2 + i);
+      }
+      // pulsing sickly glow on the reef
+      B.glow(ctx, 1300, 700, 300 + Math.sin(t * 0.6) * 40, '#a88aff', 0.07);
+      // light shafts fading in and out
+      B.rays(ctx, 1300, 250, 600, 5, 0.5, '#ffb8c8', 0.05 + 0.03 * Math.sin(t * 0.5), 0.05);
+      // faint drifting spores
+      for (let i = 0; i < 26; i++) {
+        const x = (i * 197 + Math.sin(t * 0.35 + i * 1.3) * 44) % B.SW;
+        const y = 380 + ((i * 127 + t * (8 + (i % 3) * 4)) % 520);
+        const tw = 0.5 + 0.5 * Math.sin(t * 1.2 + i * 2.1);
+        B.glow(ctx, x, y, 8 + (i % 3) * 4, '#b48aff', 0.18 + tw * 0.16);
+        B.dot(ctx, x, y, 1 + (i % 2) * 0.5, '#e6d8ff', 0.25 + tw * 0.35);
+      }
     },
   });
 })();

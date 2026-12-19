@@ -1186,6 +1186,270 @@
   }
 
   B.defScene({
+    id: 'cretaceous-ext',
+    era: '白亜紀末の 大量絶滅',
+    time: '約6600万年前',
+    title: 'ほしが おちた よる',
+    text: 'よるの そらから、おおきな ほしが おちてきた。ひかりが せかいを つつみ、まいあがった ちりが たいようを かくす。きょうりゅうたちの じだいは、ここで おわった。でも、ちいさな けものたちや、うみの いきものが いきのこり、あたらしい あさを まっていたんだ。',
+    side: 'left',
+    accent: '#ffd27a',
+    note: 'ビッグファイブ ⑤ 白亜紀末',
+    draw(ctx) {
+      const W = 1680, H = 1040, rnd = B.rng(6600);
+      const ix = 1230, iy = 486;
+      // night sky
+      ctx.fillStyle = B.vgrad(ctx, 0, 600, [[0, '#04051a'], [0.4, '#0e0c30'], [0.7, '#2a163e'], [0.9, '#7a2e32'], [1, '#c85a34']]);
+      ctx.fillRect(0, 0, W, 602);
+      B.stars(ctx, rnd, 0, 0, W, 430, 200, { maxR: 1.7, alpha: 0.85, sparkle: 0.05 });
+      // milky way haze
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) B.softBlob(ctx, 420 + i * 60, 120 + i * 45, 230, 70, '#8a7ad8', 0.07, 'lighter');
+      ctx.restore();
+      // incoming streak from upper right
+      const trailG = ctx.createLinearGradient(1660, 20, ix, iy);
+      trailG.addColorStop(0, 'rgba(255,220,160,0)');
+      trailG.addColorStop(0.45, 'rgba(255,190,110,0.45)');
+      trailG.addColorStop(1, 'rgba(255,250,225,0.95)');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = trailG;
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(1660, 20);
+      ctx.lineTo(ix, iy);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,240,0.9)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(1580, 70);
+      ctx.lineTo(ix, iy);
+      ctx.stroke();
+      ctx.restore();
+      // sea
+      ctx.fillStyle = B.vgrad(ctx, 600, H, [[0, '#3a1a2c'], [0.25, '#1c1228'], [0.6, '#0e0a1c'], [1, '#05040e']]);
+      ctx.fillRect(0, 600, W, H - 600);
+      // far shore silhouette
+      B.ridge(ctx, { base: 602, amp: 52, freq: 0.004, seed: 21, depth: 110, stops: [[0, '#1e0e1e'], [1, '#0e0612']], rim: 'rgba(255,140,70,0.4)', rimW: 2.2 });
+      // fire reflection on the water
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 26; i++) {
+        const y = 616 + i * 14;
+        const w = 60 + i * 9 + Math.sin(i * 1.7) * 26;
+        ctx.strokeStyle = `rgba(255,150,70,${0.32 - i * 0.01})`;
+        ctx.lineWidth = 3 + (i % 3);
+        ctx.beginPath();
+        ctx.moveTo(ix - w + Math.sin(i) * 20, y);
+        ctx.lineTo(ix + w + Math.cos(i) * 20, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // impact fireball
+      B.glow(ctx, ix, iy, 420, '#ffb050', 0.55);
+      B.glow(ctx, ix, iy, 200, '#fff0c0', 0.8);
+      ctx.fillStyle = B.rgrad(ctx, ix - 10, iy - 10, 2, ix, iy, 92, [[0, '#ffffff'], [0.4, '#fff4c8'], [0.75, '#ffb050'], [1, 'rgba(255,110,40,0.2)']]);
+      ctx.beginPath();
+      ctx.arc(ix, iy, 92, 0, TAU);
+      ctx.fill();
+      // shock ring
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,220,170,0.5)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(ix, iy, 270, 70, 0, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,170,110,0.32)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(ix, iy, 380, 100, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+      // near shore with fleeing silhouettes
+      B.ridge(ctx, { base: 760, amp: 70, freq: 0.0034, seed: 57, depth: 300, stops: [[0, '#22101e'], [0.45, '#12081a'], [1, '#06040e']], rim: 'rgba(255,160,80,0.45)', rimW: 2.4 });
+      const dino = (dx, dy, sc) => {
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.scale(-sc, sc);
+        ctx.fillStyle = '#0a0614';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 58, 30, -0.1, 0, TAU);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(30, -16);
+        ctx.lineTo(66, -52);
+        ctx.lineTo(92, -46);
+        ctx.lineTo(76, -34);
+        ctx.lineTo(50, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-48, -4);
+        ctx.quadraticCurveTo(-114, -18, -150, 8);
+        ctx.quadraticCurveTo(-104, 6, -44, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-24, 22);
+        ctx.lineTo(-42, 62);
+        ctx.lineTo(-22, 62);
+        ctx.lineTo(-6, 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(24, 20);
+        ctx.lineTo(14, 62);
+        ctx.lineTo(36, 62);
+        ctx.lineTo(44, 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(26, -4);
+        ctx.lineTo(44, 22);
+        ctx.lineTo(28, 26);
+        ctx.lineTo(12, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,170,90,0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(30, -16);
+        ctx.lineTo(66, -52);
+        ctx.lineTo(92, -46);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-48, -4);
+        ctx.quadraticCurveTo(-114, -18, -150, 8);
+        ctx.stroke();
+        ctx.restore();
+      };
+      dino(1120, 696, 0.95);
+      dino(1500, 720, 0.62);
+      // flyers escaping across the glow
+      for (const [bx, by, bs, fl] of [[900, 230, 0.9, 0.4], [760, 170, 0.6, -0.3], [1600, 180, 0.7, 0.2]]) {
+        B.bird(ctx, bx, by, bs, fl, '#0a0614', 0.85, -0.25);
+      }
+      // foreground dark shore silhouette
+      B.ridge(ctx, { base: 962, amp: 60, freq: 0.004, seed: 91, depth: 150, stops: [[0, '#120a1a'], [0.5, '#0a0612'], [1, '#04030a']], rim: 'rgba(255,140,70,0.3)', rimW: 2.2 });
+      // dust veil beginning to rise on the horizon
+      B.softBlob(ctx, 1320, 560, 420, 110, '#2a1420', 0.36);
+      B.finish(ctx, { grain: 0.26, vignette: 0.46, seed: 66 });
+    },
+    fx(ctx, t) {
+      ctx.clearRect(0, 0, B.SW, B.SH);
+      const ix = 1230, iy = 486;
+      // pulsing fireball core + rotating rays
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+      B.glow(ctx, ix, iy, 360 + pulse * 60, '#ffb050', 0.34 + pulse * 0.14);
+      B.glow(ctx, ix, iy, 140 + pulse * 30, '#fff2c8', 0.5);
+      B.rays(ctx, ix, iy, 760, 20, TAU, '#ffd08a', 0.13 + pulse * 0.05, 0.055);
+      // expanding shockwave rings
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 3; k++) {
+        const ph = ((t * 0.26 + k / 3) % 1);
+        const r = 110 + ph * 880;
+        const a = (1 - ph) * (1 - ph) * 0.55;
+        ctx.strokeStyle = `rgba(255,214,160,${a})`;
+        ctx.lineWidth = 5 - k * 1.2;
+        ctx.beginPath();
+        ctx.ellipse(ix, iy, r, r * 0.3, 0, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // burning ejecta arcing out of the impact
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 52; i++) {
+        const per = 2.6 + (i % 5) * 0.55;
+        const ph = ((t / per + i * 0.137) % 1);
+        const ang = (i / 52) * TAU + 0.2;
+        const reach = 0.45 + ((i * 29) % 55) / 100;
+        const arc = (i % 2 ? 1 : 0.4);
+        const x = ix + Math.cos(ang) * (50 + ph * 620 * reach);
+        const y = iy + Math.sin(ang) * (30 + ph * 330 * reach) - 170 * Math.sin(ph * Math.PI) * arc;
+        const a = Math.sin(ph * Math.PI);
+        if (y > 1040) continue;
+        const ph2 = Math.max(0, ph - 0.045);
+        const px = ix + Math.cos(ang) * (50 + ph2 * 620 * reach);
+        const py = iy + Math.sin(ang) * (30 + ph2 * 330 * reach) - 170 * Math.sin(ph2 * Math.PI) * arc;
+        ctx.strokeStyle = `rgba(255,150,70,${a * 0.65})`;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        B.glow(ctx, x, y, 16 + (i % 3) * 6, '#ff9a4a', a * 0.5);
+        B.dot(ctx, x, y, 2.2 + (i % 2), '#fff0c8', a);
+      }
+      // meteors streaking down across the sky
+      for (let i = 0; i < 12; i++) {
+        const per = 3.4 + (i % 4) * 0.8;
+        const ph = ((t / per + i * 0.171) % 1);
+        if (ph > 0.22) continue;
+        const u = ph / 0.22;
+        const sx = 1660 - (i % 5) * 90, sy = -20 + (i % 3) * 60;
+        const ex = 1080 - (i % 5) * 70, ey = 520 + (i % 3) * 30;
+        const x = B.lerp(sx, ex, u), y = B.lerp(sy, ey, u);
+        const a = Math.sin(u * Math.PI);
+        const g = ctx.createLinearGradient(x, y, x + 70, y - 36);
+        g.addColorStop(0, `rgba(255,224,160,${a * 0.9})`);
+        g.addColorStop(1, 'rgba(255,150,70,0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 3.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 70, y - 36);
+        ctx.stroke();
+        B.sparkle(ctx, x, y, 6 + a * 4, '#fff2c8', a, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+      // embers drifting up & ash falling
+      for (let i = 0; i < 60; i++) {
+        const ph = ((t * (0.05 + (i % 5) * 0.02) + i * 0.131) % 1);
+        const x = ((i * 199 + Math.sin(ph * 7 + i) * 46) % B.SW + B.SW) % B.SW;
+        const y = 860 - ph * 780;
+        const a = Math.sin(ph * Math.PI) * (0.3 + 0.3 * Math.sin(t * 2.8 + i));
+        B.glow(ctx, x, y, 8 + (i % 3) * 4, '#ff9a4a', a * 0.55);
+        B.dot(ctx, x, y, 1.2 + (i % 2) * 0.6, '#ffe6b0', a);
+      }
+      for (let i = 0; i < 48; i++) {
+        const x = ((i * 157 + Math.sin(t * 0.3 + i) * 30 + t * 14) % (B.SW + 80)) - 40;
+        const y = ((i * 97 + t * (20 + (i % 4) * 8)) % (B.SH + 40)) - 20;
+        B.dot(ctx, x, y, 1 + (i % 3) * 0.7, i % 4 ? '#2a1a26' : '#ffb070', 0.28 + 0.2 * Math.sin(t + i));
+      }
+      // rolling dust veil along the horizon
+      for (let k = 0; k < 5; k++) {
+        const dx = ((t * (16 + k * 5) + k * 380) % (B.SW + 300)) - 150;
+        B.softBlob(ctx, dx, 560 - k * 16, 260, 70, '#2a1420', 0.24 + 0.06 * Math.sin(t * 0.5 + k));
+        B.softBlob(ctx, dx + 60, 570 - k * 14, 160, 40, '#ff8a4a', 0.06 + 0.03 * Math.sin(t * 0.8 + k), 'lighter');
+      }
+      // sea reflection flicker
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 10; i++) {
+        const y = 640 + i * 34 + Math.sin(t * 1.4 + i) * 3;
+        const w = 70 + i * 10 + Math.sin(t * 2 + i * 1.9) * 26;
+        ctx.strokeStyle = `rgba(255,160,80,${0.1 + 0.08 * Math.sin(t * 1.7 + i)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ix - w, y);
+        ctx.lineTo(ix + w, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      B.shootingStar(ctx, t, 8.8, 0.3, [520, 40], [260, 140], 140, '#fff0d8', 0.8);
+    },
+  });
+
+  B.defScene({
     id: 'paleogene',
     era: '古第三紀',
     time: '6600万〜2300万年前',
