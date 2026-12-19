@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050614">
+  <title>138億年の とびら — せかいいち ながい おはなし</title>
+  <meta name="description" content="ビッグバンからいままで、138億年の歴史をめぐる光の絵本。ページをめくると、時代ごとのいきものたちが幻想的にうかびあがる。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1238'/%3E%3Cpath d='M32 8l5 19 19 5-19 5-5 19-5-19-19-5 19-5z' fill='%23ffe2a0'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Shippori+Mincho:wght@500;600;700;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="is-closed">
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-star" aria-hidden="true">✦</span><span>138億年の とびら</span></div>
+    <div class="top-actions">
+      <button id="soundBtn" class="chip" type="button" aria-pressed="true" aria-label="おとを きりかえる">
+        <span class="chip-icon" aria-hidden="true">♪</span><span class="chip-label">おと オン</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="viewport">
+    <button id="prevBtn" class="nav-arrow prev" type="button" aria-label="まえのページ" disabled></button>
+    <div id="stage-wrap">
+      <div id="stage">
+        <div id="book" class="book" role="application" aria-label="138億年の とびら — ページをめくる絵本">
+          <div class="board" aria-hidden="true"></div>
+          <div class="book-shadow" aria-hidden="true"></div>
+          <div id="slotLeft" class="slot left" aria-hidden="true"></div>
+          <div id="slotRight" class="slot right" aria-hidden="true"></div>
+          <div id="flipLeaf" class="flip-leaf" aria-hidden="true">
+            <div class="face front"></div>
+            <div class="face back"></div>
+          </div>
+          <div id="turnShadow" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+    <button id="nextBtn" class="nav-arrow next" type="button" aria-label="つぎのページ" disabled></button>
+    <section id="mobileCaption" class="mobile-caption" aria-live="polite"></section>
+  </main>
+
+  <footer class="bottombar">
+    <div class="timeline-wrap">
+      <span class="tl-end">138億年前</span>
+      <div id="timeline" class="timeline" role="navigation" aria-label="じかんの ながれ"></div>
+      <span class="tl-end">いま</span>
+    </div>
+    <p class="hint" id="hint">ほんを クリックして ひらく</p>
+  </footer>
+
+  <div id="flash" aria-hidden="true"></div>
+  <div id="cursorAura" aria-hidden="true"></div>
+
+  <script src="js/lib.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/scenes-a.js"></script>
+  <script src="js/scenes-b.js"></script>
+  <script src="js/scenes-c.js"></script>
+  <script src="js/scenes-d.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
